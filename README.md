@@ -6,7 +6,7 @@ Hotel app with the same design system as the customer app.
 Home, bookings, check-in, extension requests, rooms (14 days), pricing, earnings and payout request, notifications,
 password / activation, support, offline screen, hotel details, photos and amenities, reviews, guest messages
 (via WhatsApp / SMS / call), reports, team, activity log.
-"Try sample data" opens the app without a login (check-in code: 123456).
+"Try sample data" opens the app without a login (check-in code: 1234).
 
 ## Build the APK
 Push to `main`, then open **Actions → Build partner APK** and download the artifact.

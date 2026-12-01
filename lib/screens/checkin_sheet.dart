@@ -57,8 +57,8 @@ class _CheckInSheetState extends State<_CheckInSheet> {
       });
 
   Future<void> _confirm() async {
-    if (_code.text.length != 6) {
-      setState(() => _error = 'Enter the 6-digit code');
+    if (_code.text.length != 4) {
+      setState(() => _error = 'Enter the 4-digit code');
       return;
     }
     await _run(() async {
@@ -75,17 +75,17 @@ class _CheckInSheetState extends State<_CheckInSheet> {
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text('Check in ${widget.b.guest}', style: const TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w800)),
           const SizedBox(height: Sp.xs),
-          Text(_sent ? 'Ask the guest for the 6-digit code.' : 'First send the guest their check-in code.',
+          Text(_sent ? 'Ask the guest for the 4-digit code.' : 'First send the guest their check-in code.',
               style: TextStyle(fontSize: Fs.base, color: C.muted)),
           const SizedBox(height: Sp.lg),
           TextField(
             controller: _code,
             keyboardType: TextInputType.number,
             textAlign: TextAlign.center,
-            inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(6)],
+            inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(4)],
             style: const TextStyle(fontSize: Fs.h1, fontWeight: FontWeight.w800, letterSpacing: 8),
             decoration: InputDecoration(
-              hintText: '••••••',
+              hintText: '••••',
               errorText: _error,
               errorMaxLines: 3,
               filled: true,

@@ -267,7 +267,7 @@ class _ArrivalCard extends StatelessWidget {
           const SizedBox(height: Sp.lg),
           const Row(children: [Tag('3 hrs'), SizedBox(width: Sp.sm), Tag('Confirmed')]),
           const SizedBox(height: Sp.lg),
-          Text('Check in with the 6-digit code', style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.faint)),
+          Text('Check in with the 4-digit code', style: TextStyle(fontSize: Fs.sm, fontWeight: FontWeight.w600, color: C.faint)),
         ]),
       ),
     );

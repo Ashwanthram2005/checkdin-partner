@@ -82,7 +82,7 @@ class SampleApi extends PartnerApi {
     if (parts.length > 4 && parts[3] == 'bookings') {
       final b = _bookings.firstWhere((x) => x['id'] == parts[4], orElse: () => <String, Object?>{});
       if (path.endsWith('/checkin')) {
-        if (data['otp'] != '123456') throw const ApiError('Wrong code. In sample mode, use 123456.');
+        if (data['otp'] != '1234') throw const ApiError('Wrong code. In sample mode, use 1234.');
         b['status'] = 'checked_in';
       }
       if (path.endsWith('/checkout')) b['status'] = 'checked_out';
