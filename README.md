@@ -9,7 +9,7 @@ password / activation, support, offline screen, hotel details, photos and amenit
 "Try sample data" opens the app without a login (check-in code: 123456).
 
 ## Build the APK
-Push to `flutter`, then open **Actions → Build partner APK** and download the artifact.
+Push to `main`, then open **Actions → Build partner APK** and download the artifact.
 Uses the application id `com.checkdin.partner`: uninstall the older partner app first.
 
 ## Not yet
