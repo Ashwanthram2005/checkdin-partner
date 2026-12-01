@@ -1,0 +1,194 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:http/http.dart' as http;
+
+import 'models.dart';
+import 'sample.dart';
+
+const _baseUrl = String.fromEnvironment('API_URL', defaultValue: 'https://checkdin-backend-vxht.onrender.com');
+
+/// True after two requests in a row could not reach the server.
+final offline = ValueNotifier<bool>(false);
+int _failures = 0;
+
+/// [message] is safe to show to hotel staff.
+class ApiError implements Exception {
+  final String message;
+  final int status;
+  const ApiError(this.message, [this.status = 0]);
+  @override
+  String toString() => message;
+}
+
+class Session {
+  final String token, name, hotelId, roleId, userId;
+  const Session({required this.token, required this.name, required this.hotelId, this.roleId = '', this.userId = ''});
+
+  Map<String, String> toJson() => {'token': token, 'name': name, 'hotelId': hotelId, 'roleId': roleId, 'userId': userId};
+  factory Session.fromJson(Map<String, dynamic> j) => Session(
+        token: '${j['token']}',
+        name: '${j['name'] ?? ''}',
+        hotelId: '${j['hotelId'] ?? ''}',
+        roleId: '${j['roleId'] ?? ''}',
+        userId: '${j['userId'] ?? ''}',
+      );
+}
+
+/// Same as the `partner_roles` table on the server.
+const _permissions = <String, List<String>>{
+  'prole1': ['all'],
+  'prole2': ['bookings', 'rooms', 'staff', 'reports'],
+  'prole3': ['bookings', 'checkin', 'checkout'],
+  'prole4': ['rooms', 'maintenance'],
+  'prole5': ['bookings', 'reports', 'finance'],
+};
+
+/// One door to the server, so sample mode only has to replace [request].
+abstract class PartnerApi {
+  Session get session;
+  Future<dynamic> request(String path, {String method, Object? body, bool auth});
+
+  bool can(String permission) {
+    final p = _permissions[session.roleId] ?? const <String>[];
+    return p.contains('all') || p.contains(permission);
+  }
+
+  bool get isOwner => session.roleId == 'prole1';
+}
+
+/// The real Checkdin server (same endpoints as the partner portal).
+class HttpApi extends PartnerApi {
+  static const _store = FlutterSecureStorage();
+  Session? _session;
+
+  /// Called when the server says the login is no longer valid.
+  void Function()? onExpired;
+
+  @override
+  Session get session => _session ?? const Session(token: '', name: '', hotelId: '');
+
+  Future<bool> restore() async {
+    try {
+      final raw = await _store.read(key: 'session');
+      if (raw == null) return false;
+      _session = Session.fromJson(jsonDecode(raw) as Map<String, dynamic>);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<void> save(Session s) async {
+    _session = s;
+    await _store.write(key: 'session', value: jsonEncode(s.toJson()));
+  }
+
+  Future<void> signOut() async {
+    _session = null;
+    await _store.delete(key: 'session');
+  }
+
+  @override
+  Future<dynamic> request(String path, {String method = 'GET', Object? body, bool auth = true}) async {
+    final req = http.Request(method, Uri.parse('$_baseUrl$path'));
+    req.headers['Content-Type'] = 'application/json';
+    if (auth && _session != null) req.headers['Authorization'] = 'Bearer ${_session!.token}';
+    if (body != null) req.body = jsonEncode(body);
+    http.Response res;
+    try {
+      // The hosted server can take a while to wake up, so the wait is generous.
+      res = await http.Response.fromStream(await req.send().timeout(const Duration(seconds: 70)))
+          .timeout(const Duration(seconds: 70));
+    } on TimeoutException {
+      _failed();
+      throw const ApiError('The server took too long to answer. Please try again.');
+    } catch (_) {
+      _failed();
+      throw const ApiError('Could not reach the server. Check your internet connection.');
+    }
+    _failures = 0;
+    offline.value = false;
+    dynamic data;
+    try {
+      data = jsonDecode(utf8.decode(res.bodyBytes));
+    } catch (_) {
+      data = null;
+    }
+    if (res.statusCode < 200 || res.statusCode >= 300) {
+      if (res.statusCode == 401 && auth) {
+        await signOut();
+        onExpired?.call();
+      }
+      final msg = data is Map ? (data['message'] ?? data['error']) : null;
+      throw ApiError('${msg ?? 'Something went wrong (HTTP ${res.statusCode}).'}', res.statusCode);
+    }
+    return data;
+  }
+
+  void _failed() {
+    if (++_failures >= 2) offline.value = true;
+  }
+}
+
+final httpApi = HttpApi();
+PartnerApi api = httpApi;
+bool get sampleMode => api is SampleApi;
+
+String _enc(String v) => Uri.encodeComponent(v);
+
+/// The server sometimes wraps lists as { data: [...] }.
+List<Map<String, dynamic>> asList(dynamic data) {
+  final list = data is List ? data : (data is Map && data['data'] is List ? data['data'] as List : null);
+  if (list == null) throw const ApiError('The server sent an unexpected answer.');
+  return [for (final x in list) Map<String, dynamic>.from(x as Map)];
+}
+
+Map<String, dynamic> asMap(dynamic data) => data is Map ? Map<String, dynamic>.from(data) : <String, dynamic>{};
+
+Future<List<Map<String, dynamic>>> getList(String path) async => asList(await api.request(path));
+Future<Map<String, dynamic>> getMap(String path) async => asMap(await api.request(path));
+Future<Map<String, dynamic>> post(String path, [Object? body]) async =>
+    asMap(await api.request(path, method: 'POST', body: body ?? const <String, Object>{}));
+Future<void> put(String path, Object body) => api.request(path, method: 'PUT', body: body);
+Future<void> delete(String path) => api.request(path, method: 'DELETE');
+
+// ── sign in ──
+Future<List<AccountUser>> findUsers(String login, {required bool byEmail}) async {
+  final data = asMap(await httpApi.request(byEmail ? '/api/auth/email/partner/users' : '/api/auth/login/partner',
+      method: 'POST', body: byEmail ? {'email': login} : {'hotelId': login}, auth: false));
+  final list = data['users'] is List ? data['users'] as List : const [];
+  return [for (final u in list) AccountUser.fromJson(Map<String, dynamic>.from(u as Map))];
+}
+
+Future<void> signIn(String login, String userId, String password, {required bool byEmail}) async {
+  final data = asMap(await httpApi.request(byEmail ? '/api/auth/email/partner/login' : '/api/auth/login/partner',
+      method: 'POST',
+      body: byEmail ? {'email': login, 'user_id': userId, 'password': password} : {'hotelId': login, 'userId': userId, 'userPassword': password},
+      auth: false));
+  if (data['token'] == null) throw const ApiError('Sign-in failed. Please try again.');
+  final user = asMap(data['user']);
+  await httpApi.save(Session(
+    token: '${data['token']}',
+    name: '${user['name'] ?? ''}',
+    hotelId: '${user['hotel_id'] ?? ''}',
+    roleId: '${user['role_id'] ?? ''}',
+    userId: '${user['id'] ?? userId}',
+  ));
+}
+
+// ── bookings ──
+Future<List<Booking>> getBookings() async => [for (final b in await getList('/api/partner/bookings')) Booking.fromJson(b)];
+Future<List<Booking>> getExtensions() async =>
+    [for (final b in await getList('/api/partner/extensions')) Booking.fromJson(b)].where((b) => b.extension != null).toList();
+Future<void> sendCheckInOtp(String id) => post('/api/partner/bookings/${_enc(id)}/checkin/send-otp', {'purpose': 'checkin'});
+Future<void> checkIn(String id, String otp) => post('/api/partner/bookings/${_enc(id)}/checkin', {'purpose': 'checkin', 'otp': otp});
+Future<void> approveExtension(String id) => post('/api/partner/bookings/${_enc(id)}/extension/approve');
+Future<void> rejectExtension(String id, String reason) => post('/api/partner/bookings/${_enc(id)}/extension/reject', {'reason': reason});
+
+// ── property ──
+String get propertyPath => '/api/partner/properties/${_enc(api.session.hotelId)}';
+Future<Map<String, dynamic>> getSettings() => getMap('$propertyPath/settings');
+Future<void> saveSettings(Map<String, Object?> patch) => put('$propertyPath/settings', patch);

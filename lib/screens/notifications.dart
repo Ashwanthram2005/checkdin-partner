@@ -1,0 +1,46 @@
+import 'package:flutter/material.dart';
+
+import 'package:flutter/material.dart';
+
+import '../api.dart';
+import '../format.dart';
+import '../models.dart';
+import '../widgets.dart';
+
+/// The server has no notifications list, so this is built from recent activity.
+class NotificationsScreen extends StatelessWidget {
+  const NotificationsScreen({super.key});
+
+  Future<List<(DateTime, IconData, String, String)>> _load() async {
+    final out = <(DateTime, IconData, String, String)>[];
+    for (final b in await getBookings()) {
+      final at = b.createdAt;
+      if (at != null) {
+        final cancelled = b.status == Status.cancelled;
+        out.add((at, cancelled ? Icons.event_busy_rounded : Icons.event_available_rounded,
+            cancelled ? 'Booking cancelled' : 'New booking', '${b.guest} · ${b.stayLabel} · #${b.reference}'));
+      }
+      final e = b.extension;
+      if (e?.requestedAt != null) {
+        out.add((e!.requestedAt!, Icons.more_time_rounded, 'Extension ${e.status.toLowerCase()}', '${b.guest} · +${e.hours} h'));
+      }
+    }
+    for (final r in await getList('/api/partner/reviews')) {
+      final at = DateTime.tryParse('${r['created_at']}')?.toLocal();
+      if (at != null) out.add((at, Icons.star_rounded, 'New review', '${r['customer_name'] ?? 'Guest'} · ${r['rating']}★'));
+    }
+    out.sort((a, b) => b.$1.compareTo(a.$1));
+    return out.take(50).toList();
+  }
+
+  @override
+  Widget build(BuildContext context) => Loader<List<(DateTime, IconData, String, String)>>(
+        title: 'Notifications',
+        load: _load,
+        builder: (context, items, _) => [
+          note('Shown while the app is open. Alerts for a closed app need server support.'),
+          if (items.isEmpty) empty('Nothing yet', Icons.notifications_none_rounded),
+          for (final n in items) tile(n.$2, n.$3, sub: '${n.$4}\n${dayText(n.$1)}, ${timeText(n.$1)}'),
+        ],
+      );
+}
