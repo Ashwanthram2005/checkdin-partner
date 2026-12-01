@@ -8,6 +8,7 @@ import '../models.dart';
 import '../theme.dart';
 import 'booking_detail.dart';
 import 'checkin_sheet.dart';
+import 'checkout_sheet.dart';
 
 const _tabs = <String, Set<Status>>{
   'Upcoming': {Status.upcoming},
@@ -163,6 +164,10 @@ class _BookingsScreenState extends State<BookingsScreen> with WidgetsBindingObse
                   onCheckIn: () async {
                     if (await showCheckInSheet(context, b)) _load();
                   },
+                  onCheckOut: () async {
+                    await showCheckOutSheet(context, b);
+                    _load(); // reload even after an error, to show what the server saved
+                  },
                 ),
               ),
           ],
@@ -189,8 +194,8 @@ class StatusTag extends StatelessWidget {
 
 class BookingCard extends StatelessWidget {
   final Booking b;
-  final VoidCallback onTap, onCheckIn;
-  const BookingCard(this.b, {super.key, required this.onTap, required this.onCheckIn});
+  final VoidCallback onTap, onCheckIn, onCheckOut;
+  const BookingCard(this.b, {super.key, required this.onTap, required this.onCheckIn, required this.onCheckOut});
 
   @override
   Widget build(BuildContext context) {
@@ -220,12 +225,18 @@ class BookingCard extends StatelessWidget {
             chip: C.card,
           ),
         ),
+        if (overdueText(b) != null) ...[
+          const SizedBox(height: Sp.md),
+          Tag(overdueText(b)!, bg: C.redSoft, fg: C.red),
+        ],
         const SizedBox(height: Sp.md),
         Row(children: [
           Text(inr(b.amount), style: const TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w800)),
           const SizedBox(width: Sp.sm),
           Expanded(child: Text(b.paymentStatus, style: TextStyle(fontSize: Fs.sm, color: C.muted))),
           if (b.status == Status.upcoming) PillBtn('Check in', kind: BtnKind.dark, height: 42, fontSize: Fs.md, onTap: onCheckIn),
+          if (b.status == Status.checkedIn && (api.can('checkout') || api.can('bookings')))
+            PillBtn('Check out', kind: BtnKind.dark, height: 42, fontSize: Fs.md, onTap: onCheckOut),
         ]),
       ]),
     );

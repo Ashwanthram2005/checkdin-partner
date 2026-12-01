@@ -185,6 +185,7 @@ Future<List<Booking>> getExtensions() async =>
     [for (final b in await getList('/api/partner/extensions')) Booking.fromJson(b)].where((b) => b.extension != null).toList();
 Future<void> sendCheckInOtp(String id) => post('/api/partner/bookings/${_enc(id)}/checkin/send-otp', {'purpose': 'checkin'});
 Future<void> checkIn(String id, String otp) => post('/api/partner/bookings/${_enc(id)}/checkin', {'purpose': 'checkin', 'otp': otp});
+Future<void> checkOutBooking(String id) => post('/api/partner/bookings/${_enc(id)}/checkout', const <String, Object>{});
 Future<void> approveExtension(String id) => post('/api/partner/bookings/${_enc(id)}/extension/approve');
 Future<void> rejectExtension(String id, String reason) => post('/api/partner/bookings/${_enc(id)}/extension/reject', {'reason': reason});
 

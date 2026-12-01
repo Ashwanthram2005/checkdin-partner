@@ -85,6 +85,7 @@ class SampleApi extends PartnerApi {
         if (data['otp'] != '123456') throw const ApiError('Wrong code. In sample mode, use 123456.');
         b['status'] = 'checked_in';
       }
+      if (path.endsWith('/checkout')) b['status'] = 'checked_out';
       if (path.endsWith('/approve')) b['extension_status'] = 'Approved';
       if (path.endsWith('/reject')) b['extension_status'] = 'Rejected';
     }

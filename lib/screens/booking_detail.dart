@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../api.dart';
 import '../format.dart';
 import '../models.dart';
 import '../theme.dart';
 import 'bookings.dart';
 import 'checkin_sheet.dart';
+import 'checkout_sheet.dart';
 
 class BookingDetailScreen extends StatelessWidget {
   final Booking b;
@@ -21,6 +23,7 @@ class BookingDetailScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final canCheckOut = b.status == Status.checkedIn && (api.can('checkout') || api.can('bookings'));
     return Scaffold(
       body: SafeArea(
         bottom: false,
@@ -73,7 +76,7 @@ class BookingDetailScreen extends StatelessWidget {
           ),
         ]),
       ),
-      bottomNavigationBar: b.phone.isEmpty && b.status != Status.upcoming
+      bottomNavigationBar: b.phone.isEmpty && b.status != Status.upcoming && !canCheckOut
           ? null
           : BottomBar(
               child: Row(children: [
@@ -85,11 +88,18 @@ class BookingDetailScreen extends StatelessWidget {
                         trailingIcon: false,
                         onTap: () => launchUrl(Uri(scheme: 'tel', path: b.phone))),
                   ),
-                if (b.phone.isNotEmpty && b.status == Status.upcoming) const SizedBox(width: Sp.md),
+                if (b.phone.isNotEmpty && (b.status == Status.upcoming || canCheckOut)) const SizedBox(width: Sp.md),
                 if (b.status == Status.upcoming)
                   Expanded(
                     child: PillBtn('Check in', kind: BtnKind.dark, onTap: () async {
                       final done = await showCheckInSheet(context, b);
+                      if (done && context.mounted) Navigator.pop(context);
+                    }),
+                  ),
+                if (canCheckOut)
+                  Expanded(
+                    child: PillBtn('Check out', kind: BtnKind.dark, onTap: () async {
+                      final done = await showCheckOutSheet(context, b);
                       if (done && context.mounted) Navigator.pop(context);
                     }),
                   ),
