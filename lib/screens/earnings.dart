@@ -50,7 +50,7 @@ class EarningsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (!api.can('finance') && !api.can('reports')) {
+    if (!api.can('finance')) {
       return SafeArea(child: Center(child: empty('Your role cannot view earnings', Icons.lock_outline_rounded)));
     }
     return Loader<(List<Booking>, List<Map<String, dynamic>>, Map<String, dynamic>)>(

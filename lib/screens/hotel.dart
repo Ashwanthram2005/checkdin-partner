@@ -77,7 +77,7 @@ class _HotelFormState extends State<_HotelForm> {
 
   @override
   Widget build(BuildContext context) {
-    final editable = api.can('rooms') || api.can('staff');
+    final editable = api.can('listing');
     final bank = asMap(widget.s['banking']);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       for (final e in _fields.entries)

@@ -234,8 +234,8 @@ class BookingCard extends StatelessWidget {
           Text(inr(b.amount), style: const TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w800)),
           const SizedBox(width: Sp.sm),
           Expanded(child: Text(b.paymentStatus, style: TextStyle(fontSize: Fs.sm, color: C.muted))),
-          if (b.status == Status.upcoming) PillBtn('Check in', kind: BtnKind.dark, height: 42, fontSize: Fs.md, onTap: onCheckIn),
-          if (b.status == Status.checkedIn && (api.can('checkout') || api.can('bookings')))
+          if (b.status == Status.upcoming && api.can('checkin')) PillBtn('Check in', kind: BtnKind.dark, height: 42, fontSize: Fs.md, onTap: onCheckIn),
+          if (b.status == Status.checkedIn && api.can('checkout'))
             PillBtn('Check out', kind: BtnKind.dark, height: 42, fontSize: Fs.md, onTap: onCheckOut),
         ]),
       ]),

@@ -67,7 +67,7 @@ class AvailabilityScreen extends StatelessWidget {
               return tile(Icons.bed_rounded, dateLabel(day),
                   sub: 'Offered $o · Booked $bk · Blocked $bl',
                   trailing: Tag('${free > 0 ? free : 0} free'),
-                  onTap: api.can('rooms') ? () => _edit(context, day, o, bl, reload) : null);
+                  onTap: api.can('availability') ? () => _edit(context, day, o, bl, reload) : null);
             }),
         ];
       },

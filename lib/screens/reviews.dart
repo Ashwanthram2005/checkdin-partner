@@ -45,7 +45,7 @@ class ReviewsScreen extends StatelessWidget {
                   gap(Sp.sm),
                   if ('${r['response'] ?? ''}'.isNotEmpty)
                     Text('Your reply: ${r['response']}', style: TextStyle(color: C.muted))
-                  else if (api.can('bookings'))
+                  else if (api.can('reviews'))
                     TapLink('Reply', onTap: () => _reply(context, '${r['id']}', reload)),
                 ]),
               ),

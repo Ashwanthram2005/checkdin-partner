@@ -83,13 +83,13 @@ class _PricingFormState extends State<_PricingForm> {
   Widget _field(String k, String label) => TextField(
         controller: _text[k],
         keyboardType: TextInputType.number,
-        enabled: api.can('rooms') || api.can('finance'),
+        enabled: api.can('pricing'),
         decoration: boxed(label),
       );
 
   @override
   Widget build(BuildContext context) {
-    final editable = api.can('rooms') || api.can('finance');
+    final editable = api.can('pricing');
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       note('The current server treats these as prices before GST and adds GST for the guest.'),
       for (final e in _slots.entries)

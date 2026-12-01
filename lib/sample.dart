@@ -56,10 +56,40 @@ class SampleApi extends PartnerApi {
     'banking': {'bankName': 'Sample Bank', 'accountLast4': '0000', 'status': 'Verified', 'panStatus': 'Verified', 'gstStatus': 'Pending'},
   };
 
+  final Map<String, List<Map<String, Object?>>> _threads = {
+    'SAMPLE-103': [
+      {'id': 'm1', 'sender': 'guest', 'body': 'Hi, can I get an extra towel please?', 'created_at': _at(-1)},
+    ],
+  };
+
+  Object _chat(String path, String method, Map<dynamic, dynamic> data) {
+    final parts = path.split('/');
+    if (parts.length <= 4) {
+      return [
+        for (final e in _threads.entries)
+          {
+            'booking_id': e.key,
+            'guest_name': _bookings.firstWhere((b) => b['id'] == e.key)['guest_name'],
+            'last_message': e.value.last['body'],
+            'last_sender': e.value.last['sender'],
+            'last_at': e.value.last['created_at'],
+            'unread': e.value.last['sender'] == 'guest' ? 1 : 0,
+          }
+      ];
+    }
+    final thread = _threads.putIfAbsent(Uri.decodeComponent(parts[4]), () => []);
+    if (method == 'POST') {
+      thread.add({'id': 'm${thread.length + 10}', 'sender': 'partner', 'body': data['body'], 'created_at': DateTime.now().toIso8601String()});
+      return {'ok': true};
+    }
+    return thread;
+  }
+
   @override
   Future<dynamic> request(String path, {String method = 'GET', Object? body, bool auth = true}) async {
     final data = body is Map ? body : const {};
     final parts = path.split('/');
+    if (path.startsWith('/api/partner/messages')) return _chat(path, method, data);
     if (method == 'GET') {
       if (path.endsWith('/bookings') || path.endsWith('/extensions')) return _bookings;
       if (path.endsWith('/settings')) return _settings;
@@ -86,6 +116,7 @@ class SampleApi extends PartnerApi {
         b['status'] = 'checked_in';
       }
       if (path.endsWith('/checkout')) b['status'] = 'checked_out';
+      if (path.endsWith('/cancel')) b['status'] = 'cancelled';
       if (path.endsWith('/approve')) b['extension_status'] = 'Approved';
       if (path.endsWith('/reject')) b['extension_status'] = 'Rejected';
     }

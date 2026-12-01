@@ -53,7 +53,7 @@ class _PhotosScreenState extends State<PhotosScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final editable = api.can('rooms');
+    final editable = api.can('listing');
     return Loader<Map<String, dynamic>>(
       title: 'Photos & amenities',
       load: getSettings,

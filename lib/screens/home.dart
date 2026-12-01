@@ -150,7 +150,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   Text(online ? 'Guests can book you' : 'Guests cannot book you', style: const TextStyle(fontSize: Fs.sm)),
                 ]),
               ),
-              if (api.can('bookings'))
+              if (api.can('availability'))
                 BrandSwitch(
                   value: online,
                   onChanged: (v) async {

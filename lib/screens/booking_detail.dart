@@ -5,9 +5,44 @@ import '../api.dart';
 import '../format.dart';
 import '../models.dart';
 import '../theme.dart';
+import '../widgets.dart';
 import 'bookings.dart';
 import 'checkin_sheet.dart';
+import 'chat.dart';
 import 'checkout_sheet.dart';
+
+const _cancelReasons = [
+  'Room not available',
+  'Maintenance issue',
+  'Guest asked to cancel',
+  'Guest could not show valid ID',
+  'Other',
+];
+
+/// Asks for a reason, confirms, then cancels. Returns true when cancelled.
+Future<bool> confirmCancel(BuildContext context, Booking b) async {
+  final reason = await showDialog<String>(
+    context: context,
+    builder: (ctx) => SimpleDialog(
+      title: const Text('Why cancel this booking?'),
+      children: [for (final r in _cancelReasons) SimpleDialogOption(onPressed: () => Navigator.pop(ctx, r), child: Text(r))],
+    ),
+  );
+  if (reason == null || !context.mounted) return false;
+  final sure = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text('Cancel ${b.guest}\'s booking?'),
+      content: const Text('The guest will be told and refunded as per Checkdin\'s policy. This cannot be undone in the app.'),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Keep booking')),
+        TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text('Cancel booking', style: TextStyle(color: C.red))),
+      ],
+    ),
+  );
+  if (sure != true || !context.mounted) return false;
+  return attempt(context, () => cancelBooking(b.id, reason), done: 'Booking cancelled');
+}
 
 class BookingDetailScreen extends StatelessWidget {
   final Booking b;
@@ -23,7 +58,9 @@ class BookingDetailScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final canCheckOut = b.status == Status.checkedIn && (api.can('checkout') || api.can('bookings'));
+    final canCheckOut = b.status == Status.checkedIn && api.can('checkout');
+    final canCheckIn = b.status == Status.upcoming && api.can('checkin');
+    final canCall = b.phone.isNotEmpty && api.can('guests');
     return Scaffold(
       body: SafeArea(
         bottom: false,
@@ -52,7 +89,7 @@ class BookingDetailScreen extends StatelessWidget {
             child: Column(children: [
               _row('Guests', '${b.guests}'),
               _row('Rooms', '${b.rooms}'),
-              if (b.phone.isNotEmpty) _row('Phone', b.phone),
+              if (b.phone.isNotEmpty && api.can('guests')) _row('Phone', b.phone),
             ]),
           ),
           if (b.extension != null) ...[
@@ -65,6 +102,11 @@ class BookingDetailScreen extends StatelessWidget {
               ]),
             ),
           ],
+          if (api.can('guests') && (b.status == Status.upcoming || b.status == Status.checkedIn)) ...[
+            gap(),
+            tile(Icons.chat_rounded, 'Message ${b.guest.split(' ').first}',
+                onTap: () => open(context, ChatScreen(bookingId: b.id, guest: b.guest, phone: b.phone, checkOut: b.checkOut))),
+          ],
           const SectionLabel('Payment'),
           WhiteCard(
             child: Column(children: [
@@ -74,13 +116,21 @@ class BookingDetailScreen extends StatelessWidget {
               if (b.paymentStatus.isNotEmpty) _row('Status', b.paymentStatus),
             ]),
           ),
+          if (b.status == Status.upcoming && api.can('reject')) ...[
+            gap(Sp.lg),
+            Center(
+              child: TapLink('Cancel this booking', style: TextStyle(color: C.red, fontWeight: FontWeight.w700), onTap: () async {
+                if (await confirmCancel(context, b) && context.mounted) Navigator.pop(context);
+              }),
+            ),
+          ],
         ]),
       ),
-      bottomNavigationBar: b.phone.isEmpty && b.status != Status.upcoming && !canCheckOut
+      bottomNavigationBar: !canCall && !canCheckIn && !canCheckOut
           ? null
           : BottomBar(
               child: Row(children: [
-                if (b.phone.isNotEmpty)
+                if (canCall)
                   Expanded(
                     child: PillBtn('Call guest',
                         kind: BtnKind.outline,
@@ -88,8 +138,8 @@ class BookingDetailScreen extends StatelessWidget {
                         trailingIcon: false,
                         onTap: () => launchUrl(Uri(scheme: 'tel', path: b.phone))),
                   ),
-                if (b.phone.isNotEmpty && (b.status == Status.upcoming || canCheckOut)) const SizedBox(width: Sp.md),
-                if (b.status == Status.upcoming)
+                if (canCall && (canCheckIn || canCheckOut)) const SizedBox(width: Sp.md),
+                if (canCheckIn)
                   Expanded(
                     child: PillBtn('Check in', kind: BtnKind.dark, onTap: () async {
                       final done = await showCheckInSheet(context, b);

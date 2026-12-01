@@ -4,8 +4,8 @@ import '../api.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'activity.dart';
+import 'chat.dart';
 import 'hotel.dart';
-import 'messages.dart';
 import 'photos.dart';
 import 'pricing.dart';
 import 'reports.dart';
@@ -26,12 +26,12 @@ class MoreScreen extends StatelessWidget {
         gap(Sp.lg),
         tile(Icons.person_outline_rounded, api.session.name, sub: 'Hotel ID: ${api.session.hotelId}'),
         const SectionLabel('Property'),
-        go(Icons.sell_rounded, 'Pricing', const PricingScreen()),
+        if (api.can('pricing')) go(Icons.sell_rounded, 'Pricing', const PricingScreen()),
         go(Icons.apartment_rounded, 'Hotel details', const HotelScreen()),
         go(Icons.photo_library_rounded, 'Photos & amenities', const PhotosScreen()),
         const SectionLabel('Guests'),
         go(Icons.star_rounded, 'Reviews', const ReviewsScreen()),
-        go(Icons.chat_rounded, 'Message guests', const MessagesScreen()),
+        if (api.can('guests')) go(Icons.chat_rounded, 'Guest chat', const ConversationsScreen()),
         const SectionLabel('Business'),
         if (api.can('reports')) go(Icons.bar_chart_rounded, 'Reports', const ReportsScreen()),
         go(Icons.group_rounded, 'Team', const TeamScreen()),

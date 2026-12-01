@@ -37,13 +37,21 @@ class Session {
       );
 }
 
-/// Same as the `partner_roles` table on the server.
+/// What each role may do, as in the partner portal's role table.
+/// bookings = view · accept = accept bookings, approve extensions · reject = reject or cancel
+/// guests = guest details and chat · availability = pause, block, allocate
+/// listing = photos, logo, profile · finance = revenue and payouts.
+/// Payouts and bank changes are owner-only (see [PartnerApi.isOwner]).
+const _manager = [
+  'bookings', 'accept', 'reject', 'checkin', 'checkout', 'guests', 'availability', //
+  'listing', 'pricing', 'reviews', 'finance', 'reports',
+];
 const _permissions = <String, List<String>>{
-  'prole1': ['all'],
-  'prole2': ['bookings', 'rooms', 'staff', 'reports'],
-  'prole3': ['bookings', 'checkin', 'checkout'],
-  'prole4': ['rooms', 'maintenance'],
-  'prole5': ['bookings', 'reports', 'finance'],
+  'prole1': ['all'], // Owner
+  'prole2': _manager, // Manager
+  'prole3': ['bookings', 'accept', 'reject', 'checkin', 'checkout', 'guests'], // Receptionist
+  'prole4': ['bookings', 'availability'], // Housekeeping
+  'prole5': ['bookings', 'guests', 'finance', 'reports'], // Night Auditor
 };
 
 /// One door to the server, so sample mode only has to replace [request].
@@ -52,7 +60,7 @@ abstract class PartnerApi {
   Future<dynamic> request(String path, {String method, Object? body, bool auth});
 
   bool can(String permission) {
-    final p = _permissions[session.roleId] ?? const <String>[];
+    final p = _permissions[session.roleId] ?? _manager; // unknown roles get Manager access
     return p.contains('all') || p.contains(permission);
   }
 
@@ -186,6 +194,7 @@ Future<List<Booking>> getExtensions() async =>
 Future<void> sendCheckInOtp(String id) => post('/api/partner/bookings/${_enc(id)}/checkin/send-otp', {'purpose': 'checkin'});
 Future<void> checkIn(String id, String otp) => post('/api/partner/bookings/${_enc(id)}/checkin', {'purpose': 'checkin', 'otp': otp});
 Future<void> checkOutBooking(String id) => post('/api/partner/bookings/${_enc(id)}/checkout', const <String, Object>{});
+Future<void> cancelBooking(String id, String reason) => post('/api/partner/bookings/${_enc(id)}/cancel', {'reason': reason});
 Future<void> approveExtension(String id) => post('/api/partner/bookings/${_enc(id)}/extension/approve');
 Future<void> rejectExtension(String id, String reason) => post('/api/partner/bookings/${_enc(id)}/extension/reject', {'reason': reason});
 

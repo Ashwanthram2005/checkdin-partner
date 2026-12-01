@@ -86,11 +86,13 @@ class _ExtensionsScreenState extends State<ExtensionsScreen> {
                         Text('${left.inMinutes}:${(left.inSeconds % 60).toString().padLeft(2, '0')} left to answer',
                             style: TextStyle(color: C.red, fontWeight: FontWeight.w800)),
                       gap(),
-                      if (api.can('bookings'))
+                      if (api.can('accept') || api.can('reject'))
                         Row(children: [
-                          Expanded(child: PillBtn('Decline', kind: BtnKind.outline, height: 46, onTap: () => _answer(b, false))),
-                          const SizedBox(width: Sp.md),
-                          Expanded(child: PillBtn('Approve', kind: BtnKind.dark, height: 46, onTap: () => _answer(b, true))),
+                          if (api.can('reject'))
+                            Expanded(child: PillBtn('Decline', kind: BtnKind.outline, height: 46, onTap: () => _answer(b, false))),
+                          if (api.can('accept') && api.can('reject')) const SizedBox(width: Sp.md),
+                          if (api.can('accept'))
+                            Expanded(child: PillBtn('Approve', kind: BtnKind.dark, height: 46, onTap: () => _answer(b, true))),
                         ]),
                     ],
                   ]);
