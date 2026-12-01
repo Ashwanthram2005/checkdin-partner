@@ -9,7 +9,9 @@ import 'password.dart';
 
 /// Sign-in: email or Hotel ID, then pick the account, then password.
 class LoginScreen extends StatefulWidget {
-  const LoginScreen({super.key});
+  /// Opens on the Hotel ID tab with this ID filled in (used when switching property).
+  final String? hotelId;
+  const LoginScreen({super.key, this.hotelId});
   @override
   State<LoginScreen> createState() => _LoginScreenState();
 }
@@ -25,6 +27,15 @@ class _LoginScreenState extends State<LoginScreen> {
   String? _error;
 
   bool get _byEmail => _mode == 0;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.hotelId != null) {
+      _mode = 1;
+      _login.text = widget.hotelId!;
+    }
+  }
 
   @override
   void dispose() {

@@ -83,7 +83,6 @@ class _CheckOutSheetState extends State<_CheckOutSheet> {
         _row('Booked stay', b.stayLabel),
         _row('Booked check-in', '${dayText(b.checkIn)} ${timeText(b.checkIn)}'),
         _row('Booked check-out', '${dayText(b.checkOut)} ${timeText(b.checkOut)}'),
-        if (b.payAtHotel > 0) _row('Collect at hotel', inr(b.payAtHotel)),
         const SizedBox(height: Sp.md),
         Text('This cannot be undone in the app.', style: TextStyle(fontSize: Fs.sm, color: C.muted)),
         if (_error != null) ...[

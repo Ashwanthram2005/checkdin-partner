@@ -8,7 +8,8 @@ int _int(Object? v) => int.tryParse('${v ?? 0}') ?? 0;
 const _week = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 String _key(DateTime d) => '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
-/// Rooms offered and blocked for the next 14 days.
+/// Rooms offered and blocked for the next 60 days.
+const availabilityDays = 60;
 class AvailabilityScreen extends StatelessWidget {
   const AvailabilityScreen({super.key});
 
@@ -58,7 +59,9 @@ class AvailabilityScreen extends StatelessWidget {
         final now = DateTime.now();
         return [
           note('“Offered” is how many rooms Checkdin can sell that day. “Blocked” are rooms you hold back.'),
-          for (var i = 0; i < 14; i++)
+          for (var i = 0; i < availabilityDays; i++) ...[
+            if (i == 0 || DateTime(now.year, now.month, now.day + i).day == 1)
+              SectionLabel('${monthsLong[DateTime(now.year, now.month, now.day + i).month - 1]} ${DateTime(now.year, now.month, now.day + i).year}'),
             Builder(builder: (context) {
               final day = DateTime(now.year, now.month, now.day + i);
               final r = byDate[_key(day)];
@@ -69,6 +72,7 @@ class AvailabilityScreen extends StatelessWidget {
                   trailing: Tag('${free > 0 ? free : 0} free'),
                   onTap: api.can('availability') ? () => _edit(context, day, o, bl, reload) : null);
             }),
+          ],
         ];
       },
     );

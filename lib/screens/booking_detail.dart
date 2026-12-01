@@ -89,6 +89,7 @@ class BookingDetailScreen extends StatelessWidget {
             child: Column(children: [
               _row('Guests', '${b.guests}'),
               _row('Rooms', '${b.rooms}'),
+              if (b.idProof.isNotEmpty && api.can('guests')) _row('ID proof', b.idProof),
               if (b.phone.isNotEmpty && api.can('guests')) _row('Phone', b.phone),
             ]),
           ),
@@ -107,15 +108,26 @@ class BookingDetailScreen extends StatelessWidget {
             tile(Icons.chat_rounded, 'Message ${b.guest.split(' ').first}',
                 onTap: () => open(context, ChatScreen(bookingId: b.id, guest: b.guest, phone: b.phone, checkOut: b.checkOut))),
           ],
+          if (b.specialRequests.isNotEmpty) ...[
+            const SectionLabel('Special requests'),
+            WhiteCard(child: Text(b.specialRequests, style: const TextStyle(fontSize: Fs.md))),
+          ],
           const SectionLabel('Payment'),
           WhiteCard(
             child: Column(children: [
               _row('Booking amount', inr(b.amount)),
-              _row('Paid online', inr(b.paid)),
-              if (b.payAtHotel > 0) _row('Collect at hotel', inr(b.payAtHotel)),
+              if (b.paymentMethod.isNotEmpty) _row('Paid by', b.paymentMethod),
               if (b.paymentStatus.isNotEmpty) _row('Status', b.paymentStatus),
             ]),
           ),
+          if (b.timeline.isNotEmpty) ...[
+            const SectionLabel('Timeline'),
+            WhiteCard(
+              child: Column(children: [
+                for (final (label, at) in b.timeline) _row(label, at == null ? '—' : '${dayText(at)} ${timeText(at)}'),
+              ]),
+            ),
+          ],
           if (b.status == Status.upcoming && api.can('reject')) ...[
             gap(Sp.lg),
             Center(

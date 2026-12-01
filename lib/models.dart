@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 enum Status { upcoming, checkedIn, completed, cancelled, expired, noShow }
 
 extension StatusLabel on Status {
@@ -41,6 +43,8 @@ class Extension {
 
 class Booking {
   final String id, reference, guest, phone, stayLabel, paymentStatus;
+  final String paymentMethod, idProof, specialRequests;
+  final List<(String, DateTime?)> timeline;
   final int guests, rooms;
   final DateTime? checkIn, checkOut;
   final Status status;
@@ -66,6 +70,10 @@ class Booking {
     this.base = 0,
     this.createdAt,
     this.extension,
+    this.paymentMethod = '',
+    this.idProof = '',
+    this.specialRequests = '',
+    this.timeline = const [],
   });
 
   factory Booking.fromJson(Map<String, dynamic> r) {
@@ -91,6 +99,10 @@ class Booking {
       payAtHotel: _num(pb['payAtHotel']),
       base: _num(pb['base'], _num(pb['unitPrice'], _num(r['amount'], _num(pb['total'])))),
       createdAt: _date(r['created_at']),
+      paymentMethod: '${r['payment_method'] ?? r['payment_method_type'] ?? ''}',
+      idProof: '${r['id_proof'] ?? r['idProof'] ?? ''}',
+      specialRequests: '${r['special_requests'] ?? r['specialRequests'] ?? ''}',
+      timeline: _timeline(r),
       extension: r['extension_status'] == null
           ? null
           : Extension(
@@ -121,6 +133,10 @@ class Booking {
         base: base,
         createdAt: createdAt,
         extension: extension,
+        paymentMethod: paymentMethod,
+        idProof: idProof,
+        specialRequests: specialRequests,
+        timeline: timeline,
       );
 }
 
@@ -133,4 +149,43 @@ class AccountUser {
         role: '${j['role_id'] ?? ''}',
         hotelName: '${j['hotel_name'] ?? ''}',
       );
+}
+
+
+const _events = {
+  'created': 'Booked', 'booked': 'Booked', 'confirm': 'Confirmed', 'approve': 'Confirmed', 'checkin': 'Checked in',
+  'check_in': 'Checked in', 'checkout': 'Checked out', 'check_out': 'Checked out', 'cancel': 'Cancelled',
+};
+
+String _eventLabel(String raw) {
+  final k = raw.toLowerCase().replaceAll(' ', '_');
+  for (final e in _events.entries) {
+    if (k.contains(e.key)) return e.value;
+  }
+  return raw.isEmpty ? 'Update' : raw[0].toUpperCase() + raw.substring(1).replaceAll('_', ' ');
+}
+
+/// What happened to a booking, oldest first: from the server's timeline, or from its time stamps.
+List<(String, DateTime?)> _timeline(Map<String, dynamic> r) {
+  var raw = r['timeline'];
+  if (raw is String) {
+    try {
+      raw = jsonDecode(raw);
+    } catch (_) {
+      raw = null;
+    }
+  }
+  final out = <(String, DateTime?)>[];
+  if (raw is List) {
+    for (final e in raw) {
+      if (e is Map) out.add((_eventLabel('${e['action'] ?? e['event'] ?? e['status'] ?? ''}'), _date(e['at'] ?? e['time'] ?? e['created_at'])));
+    }
+  }
+  if (out.isEmpty) {
+    for (final (label, key) in const [('Booked', 'created_at'), ('Checked in', 'check_in_time'), ('Checked out', 'check_out_time')]) {
+      final at = _date(r[key]);
+      if (at != null) out.add((label, at));
+    }
+  }
+  return out;
 }
