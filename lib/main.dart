@@ -6,6 +6,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'api.dart';
 import 'screens/home.dart';
 import 'screens/login.dart';
+import 'screens/splash.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -50,7 +51,8 @@ class PartnerApp extends StatelessWidget {
       builder: (context, child) => OfflineGate(child: child ?? const SizedBox()),
       initialRoute: signedIn ? '/home' : '/login',
       onGenerateInitialRoutes: (name) => [
-        MaterialPageRoute<void>(builder: (_) => name == '/home' ? const HomeShell() : const LoginScreen()),
+        // The logo animation plays first, then opens home or sign-in.
+        MaterialPageRoute<void>(builder: (_) => SplashScreen(next: (_) => name == '/home' ? const HomeShell() : const LoginScreen())),
       ],
       routes: {
         '/login': (_) => const LoginScreen(),

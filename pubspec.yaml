@@ -24,4 +24,7 @@ flutter:
   uses-material-design: true
   assets:
     - assets/logo.png
+    - assets/logo_word_ink.png
+    - assets/splash_ring.png
+    - assets/splash_check.png
     - google_fonts/
