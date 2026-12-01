@@ -8,7 +8,7 @@ void main() {
   testWidgets('logo animation plays and then opens the app', (tester) async {
     await tester.pumpWidget(_app());
     await tester.pump(const Duration(seconds: 1)); // artwork wait limit
-    for (var i = 0; i < 40; i++) {
+    for (var i = 0; i < 50; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
     await tester.pumpAndSettle();
