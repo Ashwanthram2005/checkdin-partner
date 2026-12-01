@@ -1,0 +1,49 @@
+import 'package:flutter/material.dart';
+
+import '../api.dart';
+import '../theme.dart';
+import '../widgets.dart';
+import 'activity.dart';
+import 'hotel.dart';
+import 'messages.dart';
+import 'photos.dart';
+import 'pricing.dart';
+import 'reports.dart';
+import 'reviews.dart';
+import 'support.dart';
+import 'team.dart';
+
+class MoreScreen extends StatelessWidget {
+  const MoreScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    Widget go(IconData icon, String title, Widget screen) => tile(icon, title, onTap: () => open(context, screen));
+    return SafeArea(
+      bottom: false,
+      child: ListView(padding: const EdgeInsets.all(Sp.xl), children: [
+        const Text('More', style: TextStyle(fontSize: Fs.h1, fontWeight: FontWeight.w800)),
+        gap(Sp.lg),
+        tile(Icons.person_outline_rounded, api.session.name, sub: 'Hotel ID: ${api.session.hotelId}'),
+        const SectionLabel('Property'),
+        go(Icons.sell_rounded, 'Pricing', const PricingScreen()),
+        go(Icons.apartment_rounded, 'Hotel details', const HotelScreen()),
+        go(Icons.photo_library_rounded, 'Photos & amenities', const PhotosScreen()),
+        const SectionLabel('Guests'),
+        go(Icons.star_rounded, 'Reviews', const ReviewsScreen()),
+        go(Icons.chat_rounded, 'Message guests', const MessagesScreen()),
+        const SectionLabel('Business'),
+        if (api.can('reports')) go(Icons.bar_chart_rounded, 'Reports', const ReportsScreen()),
+        go(Icons.group_rounded, 'Team', const TeamScreen()),
+        go(Icons.history_rounded, 'Activity log', const ActivityScreen()),
+        go(Icons.support_agent_rounded, 'Support', const SupportScreen()),
+        gap(Sp.lg),
+        PillBtn('Sign out', kind: BtnKind.outline, expand: true, onTap: () async {
+          await httpApi.signOut();
+          api = httpApi;
+          if (context.mounted) Navigator.pushNamedAndRemoveUntil(context, '/login', (_) => false);
+        }),
+      ]),
+    );
+  }
+}
