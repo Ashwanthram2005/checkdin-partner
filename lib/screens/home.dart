@@ -12,6 +12,7 @@ import 'bookings.dart';
 import 'earnings.dart';
 import 'extensions.dart';
 import 'more.dart';
+import 'booking_detail.dart';
 import 'notifications.dart';
 
 /// Five tabs under the same floating bar style as the customer app.
@@ -178,7 +179,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
           const SectionLabel("Today's arrivals"),
           if (arrivals.isEmpty) empty('No more arrivals today', Icons.event_available_rounded),
           for (final b in arrivals)
-            tile(Icons.person_outline_rounded, b.guest, sub: '${timeText(b.checkIn)} · ${b.stayLabel} · #${b.reference}'),
+            tile(Icons.person_outline_rounded, b.guest,
+                sub: '${timeText(b.checkIn)} · ${b.stayLabel} · #${b.reference}', onTap: () => open(context, BookingDetailScreen(b))),
         ];
       },
     );

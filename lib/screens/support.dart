@@ -30,7 +30,9 @@ class SupportScreen extends StatelessWidget {
           if (tickets.isEmpty) empty('No requests yet', Icons.support_agent_rounded),
           for (final t in tickets)
             tile(Icons.confirmation_number_rounded, '${t['subject'] ?? 'Request'}',
-                sub: '#${t['reference'] ?? t['id']} · ${t['category'] ?? ''}', trailing: Tag('${t['status'] ?? 'Open'}')),
+                sub: '#${t['reference'] ?? t['id']} · ${t['category'] ?? ''}',
+                trailing: Tag('${t['status'] ?? 'Open'}'),
+                onTap: () => _showTicket(context, t)),
         ],
       );
 }
@@ -146,4 +148,42 @@ class FaqScreen extends StatelessWidget {
           ]),
         ),
       );
+}
+
+
+void _showTicket(BuildContext context, Map<String, dynamic> t) {
+  String v(List<String> keys) {
+    for (final k in keys) {
+      if (t[k] != null && '${t[k]}'.isNotEmpty) return '${t[k]}';
+    }
+    return '';
+  }
+
+  final updated = DateTime.tryParse(v(['updated_at', 'updatedAt', 'created_at', 'createdAt']))?.toLocal();
+  final reply = v(['reply', 'response', 'resolution', 'latest_reply']);
+  showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: Colors.transparent,
+    builder: (_) => BottomBar(
+      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(v(['subject']).isEmpty ? 'Support request' : v(['subject']), style: const TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w800)),
+        gap(Sp.sm),
+        infoRow('Reference', '#${v(['reference', 'id'])}'),
+        infoRow('Category', v(['category']).isEmpty ? '—' : v(['category'])),
+        infoRow('Status', v(['status']).isEmpty ? 'Open' : v(['status'])),
+        if (updated != null) infoRow('Last update', dateLabel(updated)),
+        if (v(['description', 'body', 'message']).isNotEmpty) ...[
+          gap(),
+          Text(v(['description', 'body', 'message']), style: const TextStyle(fontSize: Fs.md)),
+        ],
+        if (reply.isNotEmpty) ...[
+          gap(),
+          WhiteCard(color: C.limeSoft, child: Text('Checkdin: $reply', style: const TextStyle(fontSize: Fs.md))),
+        ],
+        gap(),
+        note('Need it faster? Call $supportPhone.'),
+      ]),
+    ),
+  );
 }
