@@ -62,11 +62,13 @@ class SampleApi extends PartnerApi {
     ],
   };
 
+  final Map<String, Map<String, Object?>> _rooms = {};
+
   Object _chat(String path, String method, Map<dynamic, dynamic> data) {
     final parts = path.split('/');
     if (parts.length <= 4) {
       return [
-        for (final e in _threads.entries)
+        for (final e in _threads.entries.where((e) => e.value.isNotEmpty))
           {
             'booking_id': e.key,
             'guest_name': _bookings.firstWhere((b) => b['id'] == e.key)['guest_name'],
@@ -92,6 +94,17 @@ class SampleApi extends PartnerApi {
     if (path.startsWith('/api/partner/messages')) return _chat(path, method, data);
     if (method == 'GET') {
       if (path.endsWith('/bookings') || path.endsWith('/extensions')) return _bookings;
+      if (path.endsWith('/availability')) {
+        final now = DateTime.now();
+        return [
+          for (var i = 0; i < 7; i++)
+            () {
+              final d = DateTime(now.year, now.month, now.day + i);
+              final key = '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+              return _rooms[key] ?? {'date': key, 'allocated': 5, 'booked': i < 2 ? 2 - i : 0, 'blocked': i == 3 ? 1 : 0};
+            }()
+        ];
+      }
       if (path.endsWith('/settings')) return _settings;
       if (path.endsWith('/pricing')) {
         return {'price_3h': 799, 'price_6h': 1199, 'price_9h': 1599, 'price_12h': 1899, 'price_fullday': 2499, 'extra_hour': 200, 'weekend_surcharge': 10};
@@ -109,6 +122,7 @@ class SampleApi extends PartnerApi {
       return <Object>[]; // availability, rules, payouts, tickets, activity log
     }
     if (path.endsWith('/settings')) _settings.addAll(Map<String, Object?>.from(data));
+    if (parts.length > 4 && parts[3] == 'availability') _rooms[parts[4]] = {'date': parts[4], 'booked': 0, ...Map<String, Object?>.from(data)};
     if (parts.length > 4 && parts[3] == 'bookings') {
       final b = _bookings.firstWhere((x) => x['id'] == parts[4], orElse: () => <String, Object?>{});
       if (path.endsWith('/checkin')) {

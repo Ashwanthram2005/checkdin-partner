@@ -120,7 +120,7 @@ void main() {
     // Rooms
     await tap(t, find.byIcon(Icons.bed_rounded), 'Tab > Rooms');
     await shot(t, 'rooms');
-    if (await tap(t, find.textContaining('Offered').first, 'Rooms > edit a day')) {
+    if (await tap(t, find.textContaining(' free'), 'Rooms > edit a day')) {
       await shot(t, 'rooms_edit');
       await back(t);
     }
