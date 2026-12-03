@@ -178,3 +178,31 @@ class OfflineGate extends StatelessWidget {
         ]),
       );
 }
+
+
+/// On a wide window (the Windows app, or a big tablet), shows the app as a centred
+/// phone-width column so every screen keeps the layout it was designed for.
+class DesktopFrame extends StatelessWidget {
+  static const width = 560.0;
+  final Widget child;
+  const DesktopFrame({super.key, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    final mq = MediaQuery.of(context);
+    if (mq.size.width <= width + 80) return child;
+    return ColoredBox(
+      color: const Color(0xFFE6E8DF),
+      child: Center(
+        child: Container(
+          width: width,
+          decoration: BoxDecoration(
+            color: C.bg,
+            boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .08), blurRadius: 40, offset: const Offset(0, 8))],
+          ),
+          child: MediaQuery(data: mq.copyWith(size: Size(width, mq.size.height)), child: ClipRect(child: child)),
+        ),
+      ),
+    );
+  }
+}

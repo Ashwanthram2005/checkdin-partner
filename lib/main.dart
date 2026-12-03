@@ -48,7 +48,7 @@ class PartnerApp extends StatelessWidget {
         textSelectionTheme: TextSelectionThemeData(cursorColor: C.ink, selectionColor: C.limeSoft, selectionHandleColor: C.ink),
       ),
       navigatorKey: navigator,
-      builder: (context, child) => OfflineGate(child: child ?? const SizedBox()),
+      builder: (context, child) => DesktopFrame(child: OfflineGate(child: child ?? const SizedBox())),
       initialRoute: signedIn ? '/home' : '/login',
       onGenerateInitialRoutes: (name) => [
         // The logo animation plays first, then opens home or sign-in.

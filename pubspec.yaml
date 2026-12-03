@@ -23,6 +23,7 @@ dev_dependencies:
   flutter_driver:
     sdk: flutter
   flutter_lints: ^4.0.0
+  msix: ^3.16.0
 
 flutter:
   uses-material-design: true
@@ -39,3 +40,16 @@ flutter:
     - assets/splash_ring.png
     - assets/splash_check.png
     - google_fonts/
+
+# Windows Store package. Replace identity_name, publisher and publisher_display_name with the
+# values from Microsoft Partner Center (Product identity page) before the first Store upload.
+msix_config:
+  display_name: Checkdin Partner
+  publisher_display_name: Checkdin
+  identity_name: Checkdin.Partner
+  publisher: CN=00000000-0000-0000-0000-000000000000
+  msix_version: 1.0.0.0
+  logo_path: assets/logo_icon.png
+  capabilities: internetClient
+  languages: en-in, en-us
+  store: true
