@@ -83,8 +83,29 @@ class _BookingsScreenState extends State<BookingsScreen> with WidgetsBindingObse
     return rows;
   }
 
+  String? _selected;
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
+        if (box.maxWidth < 980) return _list(context, wide: false);
+        final rows = _rows;
+        Booking? sel;
+        for (final b in _all ?? const <Booking>[]) {
+          if (b.id == _selected) sel = b;
+        }
+        sel ??= rows.isEmpty ? null : rows.first;
+        return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          SizedBox(width: 440, child: _list(context, wide: true, selected: sel?.id)),
+          const VerticalDivider(width: 1),
+          Expanded(
+            child: sel == null
+                ? Center(child: empty('Pick a booking to see its details', Icons.event_note_rounded))
+                : BookingDetailScreen(sel, key: ValueKey('${sel.id}-${sel.status}'), onDone: _load),
+          ),
+        ]);
+      });
+
+  Widget _list(BuildContext context, {required bool wide, String? selected}) {
     final rows = _rows;
     return SafeArea(
       bottom: false,
@@ -157,7 +178,9 @@ class _BookingsScreenState extends State<BookingsScreen> with WidgetsBindingObse
                 padding: const EdgeInsets.only(bottom: Sp.md),
                 child: BookingCard(
                   b,
+                  selected: wide && b.id == selected,
                   onTap: () async {
+                    if (wide) return setState(() => _selected = b.id);
                     await Navigator.push(context, MaterialPageRoute<void>(builder: (_) => BookingDetailScreen(b)));
                     _load();
                   },
@@ -195,11 +218,16 @@ class StatusTag extends StatelessWidget {
 class BookingCard extends StatelessWidget {
   final Booking b;
   final VoidCallback onTap, onCheckIn, onCheckOut;
-  const BookingCard(this.b, {super.key, required this.onTap, required this.onCheckIn, required this.onCheckOut});
+  final bool selected;
+  const BookingCard(this.b, {super.key, required this.onTap, required this.onCheckIn, required this.onCheckOut, this.selected = false});
 
   @override
   Widget build(BuildContext context) {
-    return WhiteCard(
+    return Container(
+      foregroundDecoration: selected
+          ? BoxDecoration(border: Border.all(color: C.ink, width: 2), borderRadius: BorderRadius.circular(R.xl))
+          : null,
+      child: WhiteCard(
       radius: R.xl,
       onTap: onTap,
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -239,6 +267,7 @@ class BookingCard extends StatelessWidget {
             PillBtn('Check out', kind: BtnKind.dark, height: 42, fontSize: Fs.md, onTap: onCheckOut),
         ]),
       ]),
+    ),
     );
   }
 }

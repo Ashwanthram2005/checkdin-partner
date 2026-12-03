@@ -46,7 +46,18 @@ Future<bool> confirmCancel(BuildContext context, Booking b) async {
 
 class BookingDetailScreen extends StatelessWidget {
   final Booking b;
-  const BookingDetailScreen(this.b, {super.key});
+
+  /// Set when shown beside the bookings list on desktop: called instead of closing the page.
+  final VoidCallback? onDone;
+  const BookingDetailScreen(this.b, {super.key, this.onDone});
+
+  void _finish(BuildContext context) {
+    if (onDone != null) {
+      onDone!();
+    } else {
+      Navigator.pop(context);
+    }
+  }
 
   Widget _row(String label, String value) => Padding(
         padding: const EdgeInsets.symmetric(vertical: Sp.xs),
@@ -65,7 +76,10 @@ class BookingDetailScreen extends StatelessWidget {
       body: SafeArea(
         bottom: false,
         child: ListView(padding: const EdgeInsets.all(Sp.xl), children: [
-          const TitleBar(title: 'Booking details'),
+          if (onDone == null)
+            const TitleBar(title: 'Booking details')
+          else
+            const Text('Booking details', style: TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w700)),
           const SizedBox(height: Sp.lg),
           WhiteCard(
             radius: R.xl,
@@ -132,7 +146,7 @@ class BookingDetailScreen extends StatelessWidget {
             gap(Sp.lg),
             Center(
               child: TapLink('Cancel this booking', style: TextStyle(color: C.red, fontWeight: FontWeight.w700), onTap: () async {
-                if (await confirmCancel(context, b) && context.mounted) Navigator.pop(context);
+                if (await confirmCancel(context, b) && context.mounted) _finish(context);
               }),
             ),
           ],
@@ -155,14 +169,14 @@ class BookingDetailScreen extends StatelessWidget {
                   Expanded(
                     child: PillBtn('Check in', kind: BtnKind.dark, onTap: () async {
                       final done = await showCheckInSheet(context, b);
-                      if (done && context.mounted) Navigator.pop(context);
+                      if (done && context.mounted) _finish(context);
                     }),
                   ),
                 if (canCheckOut)
                   Expanded(
                     child: PillBtn('Check out', kind: BtnKind.dark, onTap: () async {
                       final done = await showCheckOutSheet(context, b);
-                      if (done && context.mounted) Navigator.pop(context);
+                      if (done && context.mounted) _finish(context);
                     }),
                   ),
               ]),

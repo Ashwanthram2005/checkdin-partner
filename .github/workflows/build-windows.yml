@@ -20,13 +20,20 @@ jobs:
           flutter create --platforms=windows --org com.checkdin --project-name partner .
           rm -f test/widget_test.dart
           cp windows_res/app_icon.ico windows/runner/resources/app_icon.ico
-          # Window title and a phone-shaped first window
+          # Window title and a laptop-sized first window
           sed -i 's/L"partner"/L"Checkdin Partner"/' windows/runner/main.cpp
-          sed -i 's/Size size(1280, 720)/Size size(520, 900)/' windows/runner/main.cpp
+          sed -i 's/Size size(1280, 720)/Size size(1280, 800)/' windows/runner/main.cpp
           sed -i 's/"FileDescription", "partner"/"FileDescription", "Checkdin Partner"/; s/"ProductName", "partner"/"ProductName", "Checkdin Partner"/; s/"CompanyName", "com.checkdin"/"CompanyName", "Checkdin"/' windows/runner/Runner.rc
           grep -n 'Checkdin' windows/runner/main.cpp windows/runner/Runner.rc
       - run: flutter pub get
       - run: flutter build windows --release
+      - name: Desktop screenshots with sample data
+        run: flutter test integration_test/desktop_test.dart -d windows
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: desktop-screenshots
+          path: screenshots/
       - name: Zip the app for testing
         shell: pwsh
         run: Compress-Archive -Path build/windows/x64/runner/Release/* -DestinationPath checkdin-partner-windows.zip

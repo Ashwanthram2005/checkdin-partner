@@ -43,6 +43,7 @@ class _HomeShellState extends State<HomeShell> {
       3 => const EarningsScreen(),
       _ => const MoreScreen(),
     };
+    if (isDesktop(context)) return _desktop(page);
     return Scaffold(
       body: page,
       bottomNavigationBar: SafeArea(
@@ -83,6 +84,72 @@ class _HomeShellState extends State<HomeShell> {
       ),
     );
   }
+}
+
+extension on _HomeShellState {
+  Widget _desktop(Widget page) => Scaffold(
+        body: Row(children: [
+          Container(
+            width: 248,
+            color: C.card,
+            padding: const EdgeInsets.fromLTRB(Sp.lg, Sp.xl, Sp.lg, Sp.lg),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: Sp.sm),
+                child: Row(children: [
+                  Image.asset('assets/logo.png', height: 30),
+                  const SizedBox(width: Sp.sm),
+                  const Tag('PARTNER'),
+                ]),
+              ),
+              const SizedBox(height: Sp.x4),
+              for (var i = 0; i < _HomeShellState._tabs.length; i++)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: Sp.xs),
+                  child: Material(
+                    color: i == _tab ? C.inkBg : Colors.transparent,
+                    borderRadius: BorderRadius.circular(R.pill),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(R.pill),
+                      onTap: () => setState(() => _tab = i),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: Sp.lg, vertical: Sp.md),
+                        child: Row(children: [
+                          Icon(_HomeShellState._tabs[i].$2, size: Ic.md, color: i == _tab ? C.lime : C.ink),
+                          const SizedBox(width: Sp.md),
+                          Text(_HomeShellState._tabs[i].$1,
+                              style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w700, color: i == _tab ? C.lime : C.ink)),
+                        ]),
+                      ),
+                    ),
+                  ),
+                ),
+              const Spacer(),
+              if (sampleMode) const Padding(padding: EdgeInsets.only(bottom: Sp.sm), child: Tag('SAMPLE DATA')),
+              Text(api.session.name, style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w700), overflow: TextOverflow.ellipsis),
+              Text('Hotel ID ${api.session.hotelId}', style: TextStyle(fontSize: Fs.sm, color: C.muted)),
+            ]),
+          ),
+          Expanded(
+            // Pages opened from a tab stay inside this area, so the side menu is always there.
+            child: Navigator(
+              key: ValueKey(_tab),
+              onGenerateRoute: (_) => MaterialPageRoute<void>(builder: (_) => _Page(page)),
+            ),
+          ),
+        ]),
+      );
+}
+
+/// Keeps desktop pages to a readable width.
+class _Page extends StatelessWidget {
+  final Widget child;
+  const _Page(this.child);
+  @override
+  Widget build(BuildContext context) => Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 1240), child: child),
+      );
 }
 
 class _Today {

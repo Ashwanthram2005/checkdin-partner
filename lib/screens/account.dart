@@ -162,7 +162,7 @@ class PropertiesScreen extends StatelessWidget {
     await httpApi.signOut();
     api = httpApi;
     if (context.mounted) {
-      Navigator.of(context).pushAndRemoveUntil(MaterialPageRoute<void>(builder: (_) => LoginScreen(hotelId: id)), (_) => false);
+      Navigator.of(context, rootNavigator: true).pushAndRemoveUntil(MaterialPageRoute<void>(builder: (_) => LoginScreen(hotelId: id)), (_) => false);
     }
   }
 

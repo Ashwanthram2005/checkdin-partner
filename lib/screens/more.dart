@@ -45,7 +45,7 @@ class MoreScreen extends StatelessWidget {
         PillBtn('Sign out', kind: BtnKind.outline, expand: true, onTap: () async {
           await httpApi.signOut();
           api = httpApi;
-          if (context.mounted) Navigator.pushNamedAndRemoveUntil(context, '/login', (_) => false);
+          if (context.mounted) Navigator.of(context, rootNavigator: true).pushNamedAndRemoveUntil('/login', (_) => false);
         }),
       ]),
     );
