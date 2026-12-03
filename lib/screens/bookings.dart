@@ -88,7 +88,7 @@ class _BookingsScreenState extends State<BookingsScreen> with WidgetsBindingObse
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
-        if (box.maxWidth < 980) return _list(context, wide: false);
+        if (box.maxWidth < 760) return _list(context, wide: false);
         final rows = _rows;
         Booking? sel;
         for (final b in _all ?? const <Booking>[]) {
@@ -96,7 +96,7 @@ class _BookingsScreenState extends State<BookingsScreen> with WidgetsBindingObse
         }
         sel ??= rows.isEmpty ? null : rows.first;
         return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          SizedBox(width: 440, child: _list(context, wide: true, selected: sel?.id)),
+          SizedBox(width: box.maxWidth < 1000 ? 360 : 440, child: _list(context, wide: true, selected: sel?.id)),
           const VerticalDivider(width: 1),
           Expanded(
             child: sel == null

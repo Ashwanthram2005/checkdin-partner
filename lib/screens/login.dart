@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../api.dart';
@@ -5,6 +7,7 @@ import '../models.dart';
 import '../sample.dart';
 import '../shake.dart';
 import '../theme.dart';
+import '../widgets.dart';
 import 'password.dart';
 
 /// Sign-in: email or Hotel ID, then pick the account, then password.
@@ -212,7 +215,7 @@ class _LoginScreenState extends State<LoginScreen> {
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) _back();
       },
-      child: Scaffold(
+      child: _desktopCard(context, Scaffold(
         body: Column(children: [
           Expanded(
             child: SafeArea(
@@ -245,12 +248,34 @@ class _LoginScreenState extends State<LoginScreen> {
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: _step()),
           ),
         ]),
-      ),
+      ),)
     );
   }
 }
 
 /// Tilted black card, a sibling of the room key on the customer login.
+/// On a wide window, sign-in sits in a phone-width card in the middle of the screen.
+Widget _desktopCard(BuildContext context, Widget page) {
+  if (!isDesktop(context)) return page;
+  final mq = MediaQuery.of(context);
+  return ColoredBox(
+    color: const Color(0xFFE6E8DF),
+    child: Center(
+      child: Container(
+        width: 460,
+        height: math.min(mq.size.height - 48, 860),
+        clipBehavior: Clip.antiAlias,
+        decoration: BoxDecoration(
+          color: C.bg,
+          borderRadius: BorderRadius.circular(R.xl),
+          boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .10), blurRadius: 40, offset: const Offset(0, 10))],
+        ),
+        child: MediaQuery(data: mq.copyWith(size: Size(460, math.min(mq.size.height - 48, 860))), child: page),
+      ),
+    ),
+  );
+}
+
 class _ArrivalCard extends StatelessWidget {
   const _ArrivalCard();
   @override
