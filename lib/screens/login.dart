@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 
 import '../api.dart';
@@ -215,7 +213,7 @@ class _LoginScreenState extends State<LoginScreen> {
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) _back();
       },
-      child: _desktopCard(context, Scaffold(
+      child: isDesktop(context) ? _desktop(style) : Scaffold(
         body: Column(children: [
           Expanded(
             child: SafeArea(
@@ -248,34 +246,60 @@ class _LoginScreenState extends State<LoginScreen> {
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: _step()),
           ),
         ]),
-      ),)
+      ),
+    );
+  }
+
+  /// Desktop: brand panel on the left, sign-in form on the right.
+  Widget _desktop(TextStyle style) {
+    final big = style.copyWith(fontSize: 56, letterSpacing: -2.4);
+    return Scaffold(
+      body: Row(children: [
+        Expanded(
+          flex: 11,
+          child: Container(
+            color: C.limeBg,
+            padding: const EdgeInsets.all(Sp.x4),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [Image.asset('assets/logo.png', height: 40), const SizedBox(width: Sp.md), const Tag('PARTNER', bg: Colors.white)]),
+              const Spacer(),
+              Text('Your bookings,', style: big),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: Sp.md),
+                decoration: BoxDecoration(color: C.lime, borderRadius: BorderRadius.circular(R.lg)),
+                child: Text('by the hour.', style: big),
+              ),
+              const SizedBox(height: Sp.lg),
+              Text('Check guests in, manage rooms and see your earnings, all in one place.',
+                  style: TextStyle(fontSize: Fs.lg, color: C.ink, height: 1.4)),
+              const SizedBox(height: Sp.x4),
+              const Padding(padding: EdgeInsets.only(left: Sp.xl), child: _ArrivalCard()),
+              const Spacer(flex: 2),
+              Text('Need help? hello@checkdin.in', style: TextStyle(fontSize: Fs.sm, color: C.muted)),
+            ]),
+          ),
+        ),
+        Expanded(
+          flex: 9,
+          child: Container(
+            color: C.card,
+            child: Center(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(Sp.x4),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 420),
+                  child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: _step()),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ]),
     );
   }
 }
 
 /// Tilted black card, a sibling of the room key on the customer login.
-/// On a wide window, sign-in sits in a phone-width card in the middle of the screen.
-Widget _desktopCard(BuildContext context, Widget page) {
-  if (!isDesktop(context)) return page;
-  final mq = MediaQuery.of(context);
-  return ColoredBox(
-    color: const Color(0xFFE6E8DF),
-    child: Center(
-      child: Container(
-        width: 460,
-        height: math.min(mq.size.height - 48, 860),
-        clipBehavior: Clip.antiAlias,
-        decoration: BoxDecoration(
-          color: C.bg,
-          borderRadius: BorderRadius.circular(R.xl),
-          boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .10), blurRadius: 40, offset: const Offset(0, 10))],
-        ),
-        child: MediaQuery(data: mq.copyWith(size: Size(460, math.min(mq.size.height - 48, 860))), child: page),
-      ),
-    ),
-  );
-}
-
 class _ArrivalCard extends StatelessWidget {
   const _ArrivalCard();
   @override
