@@ -6,6 +6,7 @@ import '../api.dart';
 import '../format.dart';
 import '../models.dart';
 import '../theme.dart';
+import '../widgets.dart';
 import 'booking_detail.dart';
 import 'checkin_sheet.dart';
 import 'checkout_sheet.dart';
