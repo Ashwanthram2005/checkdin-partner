@@ -258,15 +258,15 @@ class _LoginScreenState extends State<LoginScreen> {
         Expanded(
           flex: 11,
           child: Container(
-            color: C.limeBg,
+            color: C.bg,
             padding: const EdgeInsets.all(Sp.x4),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Row(children: [Image.asset('assets/logo.png', height: 40), const SizedBox(width: Sp.md), const Tag('PARTNER', bg: Colors.white)]),
+              Row(children: [Image.asset('assets/logo.png', height: 40), const SizedBox(width: Sp.md), const Tag('PARTNER')]),
               const Spacer(),
               Text('Your bookings,', style: big),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: Sp.md),
-                decoration: BoxDecoration(color: C.lime, borderRadius: BorderRadius.circular(R.lg)),
+                decoration: BoxDecoration(color: C.limeBg, borderRadius: BorderRadius.circular(R.lg)),
                 child: Text('by the hour.', style: big),
               ),
               const SizedBox(height: Sp.lg),
@@ -282,7 +282,7 @@ class _LoginScreenState extends State<LoginScreen> {
         Expanded(
           flex: 9,
           child: Container(
-            color: C.card,
+            decoration: BoxDecoration(color: C.card, boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .06), blurRadius: 30)]),
             child: Center(
               child: SingleChildScrollView(
                 padding: const EdgeInsets.all(Sp.x4),
