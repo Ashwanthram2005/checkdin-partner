@@ -38,7 +38,17 @@ class SampleApi extends PartnerApi {
     },
     _b('SAMPLE-104', 'Sample Guest D', 'checked_out', -30, 12, 1899, 'Paid'),
     _b('SAMPLE-105', 'Sample Guest E', 'cancelled', -52, 3, 799, 'Refunded'),
+    {
+      ..._b('SAMPLE-106', 'Sample Guest F', 'confirmed', 26, 23, 2499, 'Paid'),
+      'stay_type': 'fullday',
+      'late_checkout_time': _at(26 + 25),
+    },
   ];
+
+  final Map<String, Object?> _pricing = {
+    'price_3h': 799, 'price_6h': 1199, 'price_9h': 1599, 'price_12h': 1899, 'price_fullday': 2499, //
+    'extra_hour': 200, 'weekend_surcharge': 10,
+  };
 
   final Map<String, Object?> _settings = {
     'name': 'Sample Hotel',
@@ -106,9 +116,7 @@ class SampleApi extends PartnerApi {
         ];
       }
       if (path.endsWith('/settings')) return _settings;
-      if (path.endsWith('/pricing')) {
-        return {'price_3h': 799, 'price_6h': 1199, 'price_9h': 1599, 'price_12h': 1899, 'price_fullday': 2499, 'extra_hour': 200, 'weekend_surcharge': 10};
-      }
+      if (path.endsWith('/pricing')) return _pricing;
       if (path.endsWith('/reviews')) {
         return [
           {'id': 'r1', 'customer_name': 'Sample Guest D', 'rating': 4, 'body': 'Clean room, quick check-in.', 'created_at': _at(-20)}
@@ -122,6 +130,7 @@ class SampleApi extends PartnerApi {
       return <Object>[]; // availability, rules, payouts, tickets, activity log
     }
     if (path.endsWith('/settings')) _settings.addAll(Map<String, Object?>.from(data));
+    if (path.endsWith('/pricing')) _pricing.addAll(Map<String, Object?>.from(data));
     if (parts.length > 4 && parts[3] == 'availability') _rooms[parts[4]] = {'date': parts[4], 'booked': 0, ...Map<String, Object?>.from(data)};
     if (parts.length > 4 && parts[3] == 'bookings') {
       final b = _bookings.firstWhere((x) => x['id'] == parts[4], orElse: () => <String, Object?>{});

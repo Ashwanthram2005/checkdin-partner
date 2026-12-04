@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../api.dart';
 import '../format.dart';
 import '../models.dart';
+import '../services.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'booking_detail.dart';
@@ -29,6 +30,10 @@ class _BookingsScreenState extends State<BookingsScreen> with WidgetsBindingObse
   String? _error;
   String _tab = _tabs.keys.first;
   String _query = '';
+  Category _cat = Category.all;
+  DateTime? _day;
+  String? _pay;
+  Offered? _offered;
   Timer? _timer;
 
   @override
@@ -55,9 +60,17 @@ class _BookingsScreenState extends State<BookingsScreen> with WidgetsBindingObse
   Future<void> _load() async {
     try {
       final list = await getBookings();
+      Offered? offered;
+      try {
+        offered = Offered.fromPricing(await getMap('/api/partner/pricing'));
+      } catch (_) {
+        offered = _offered; // keep the last answer; fall back to the bookings below
+      }
       if (!mounted) return;
       setState(() {
         _all = list;
+        _offered = offered;
+        if (!categoriesFor(_offeredNow).contains(_cat)) _cat = Category.all;
         _error = null;
       });
     } on ApiError catch (e) {
@@ -67,14 +80,13 @@ class _BookingsScreenState extends State<BookingsScreen> with WidgetsBindingObse
     }
   }
 
+  Offered get _offeredNow => _offered ?? Offered.fromBookings(_all ?? const []);
+
+  bool get _filtered => _day != null || _pay != null || _cat != Category.all || _query.isNotEmpty;
+
   List<Booking> get _rows {
-    final q = _query.trim().toLowerCase();
-    final rows = (_all ?? const <Booking>[])
-        // A search looks through every tab.
-        .where((b) => q.isEmpty
-            ? _tabs[_tab]!.contains(b.status)
-            : b.guest.toLowerCase().contains(q) || b.reference.toLowerCase().contains(q) || b.phone.contains(q))
-        .toList();
+    final rows = applyFilters(_all ?? const <Booking>[],
+        statuses: _tabs[_tab]!, category: _cat, query: _query, day: _day, payment: _pay);
     final soonestFirst = _tab == 'Upcoming' || _tab == 'In house';
     final epoch = DateTime(2000);
     rows.sort((a, b) {
@@ -133,6 +145,8 @@ class _BookingsScreenState extends State<BookingsScreen> with WidgetsBindingObse
               ),
             ),
             const SizedBox(height: Sp.md),
+            _categories(),
+            const SizedBox(height: Sp.sm),
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               child: Row(children: [
@@ -153,6 +167,8 @@ class _BookingsScreenState extends State<BookingsScreen> with WidgetsBindingObse
                   ),
               ]),
             ),
+            const SizedBox(height: Sp.sm),
+            _moreFilters(),
             const SizedBox(height: Sp.md),
             if (_error != null)
               Padding(
@@ -172,6 +188,10 @@ class _BookingsScreenState extends State<BookingsScreen> with WidgetsBindingObse
                   IconTile(Icons.event_busy_rounded, bg: C.limeBg, size: 72, radius: 24),
                   const SizedBox(height: Sp.lg),
                   const Text('No bookings here', style: TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w800)),
+                  if (_filtered) ...[
+                    const SizedBox(height: Sp.sm),
+                    TapLink('Clear filters', onTap: _clear),
+                  ],
                 ]),
               ),
             for (final b in rows)
@@ -198,6 +218,88 @@ class _BookingsScreenState extends State<BookingsScreen> with WidgetsBindingObse
         ),
       ),
     );
+  }
+}
+
+extension on _BookingsScreenState {
+  void _clear() => setState(() {
+        _cat = Category.all;
+        _day = null;
+        _pay = null;
+      });
+
+  /// All bookings / Hourly Stay / Full Day Stay, only those the hotel offers.
+  Widget _categories() {
+    final cats = categoriesFor(_offeredNow);
+    if (cats.length < 2) return const SizedBox.shrink();
+    final all = _all ?? const <Booking>[];
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(color: C.card, borderRadius: BorderRadius.circular(R.pill)),
+      child: Row(children: [
+        for (final c in cats)
+          Expanded(
+            child: Semantics(
+              selected: _cat == c,
+              button: true,
+              child: GestureDetector(
+                onTap: () => setState(() => _cat = c),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 150),
+                  padding: const EdgeInsets.symmetric(vertical: Sp.sm + 2),
+                  decoration: BoxDecoration(color: _cat == c ? C.limeBg : Colors.transparent, borderRadius: BorderRadius.circular(R.pill)),
+                  child: Text(
+                    '${c == Category.all ? 'All' : c == Category.hourly ? 'Hourly' : 'Full day'}  ${all.where(c.matches).length}',
+                    textAlign: TextAlign.center,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w700, color: C.ink),
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ]),
+    );
+  }
+
+  /// Check-in date, payment status and clear.
+  Widget _moreFilters() {
+    final pays = {for (final b in _all ?? const <Booking>[]) if (b.paymentStatus.isNotEmpty) b.paymentStatus}.toList()..sort();
+    return Wrap(spacing: Sp.sm, runSpacing: Sp.sm, crossAxisAlignment: WrapCrossAlignment.center, children: [
+      ActionChip(
+        avatar: const Icon(Icons.event_rounded, size: 18),
+        label: Text(_day == null ? 'Check-in date' : dayText(_day)),
+        backgroundColor: _day == null ? C.card : C.limeBg,
+        side: BorderSide.none,
+        shape: const StadiumBorder(),
+        onPressed: () async {
+          final now = DateTime.now();
+          final d = await showDatePicker(
+            context: context,
+            initialDate: _day ?? now,
+            firstDate: DateTime(now.year - 2),
+            lastDate: DateTime(now.year + 2),
+          );
+          if (d != null) setState(() => _day = d);
+        },
+      ),
+      PopupMenuButton<String>(
+        tooltip: 'Payment status',
+        onSelected: (v) => setState(() => _pay = v.isEmpty ? null : v),
+        itemBuilder: (_) => [
+          const PopupMenuItem(value: '', child: Text('Any payment')),
+          for (final p in pays) PopupMenuItem(value: p, child: Text(p)),
+        ],
+        child: Chip(
+          avatar: const Icon(Icons.payments_rounded, size: 18),
+          label: Text(_pay ?? 'Payment'),
+          backgroundColor: _pay == null ? C.card : C.limeBg,
+          side: BorderSide.none,
+          shape: const StadiumBorder(),
+        ),
+      ),
+      if (_day != null || _pay != null || _cat != Category.all) TapLink('Clear filters', onTap: _clear),
+    ]);
   }
 }
 
@@ -235,8 +337,10 @@ class BookingCard extends StatelessWidget {
         Row(children: [
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(b.guest, style: const TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w800)),
-              Text('#${b.reference}', style: TextStyle(fontSize: Fs.sm, color: C.muted)),
+              CategoryTag(b),
+              const SizedBox(height: Sp.xs),
+              Text(b.guest, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w800)),
+              Text('#${b.reference}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: Fs.sm, color: C.muted)),
             ]),
           ),
           StatusTag(b.status),
@@ -254,6 +358,10 @@ class BookingCard extends StatelessWidget {
             chip: C.card,
           ),
         ),
+        if (b.fullDay && (b.earlyCheckIn != null || b.lateCheckOut != null)) ...[
+          const SizedBox(height: Sp.sm),
+          Text(fullDayExtras(b), style: TextStyle(fontSize: Fs.sm, color: C.muted, fontWeight: FontWeight.w600)),
+        ],
         if (overdueText(b) != null) ...[
           const SizedBox(height: Sp.md),
           Tag(overdueText(b)!, bg: C.redSoft, fg: C.red),
@@ -272,3 +380,19 @@ class BookingCard extends StatelessWidget {
     );
   }
 }
+
+
+/// Small HOURLY / FULL DAY label on a booking.
+class CategoryTag extends StatelessWidget {
+  final Booking b;
+  const CategoryTag(this.b, {super.key});
+  @override
+  Widget build(BuildContext context) => Text(b.fullDay ? 'FULL DAY STAY' : 'HOURLY STAY',
+      style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w800, letterSpacing: 1.1, color: b.fullDay ? C.ink : C.muted));
+}
+
+/// "Early check-in 10:00 AM · Late check-out 1:00 PM"
+String fullDayExtras(Booking b) => [
+      if (b.earlyCheckIn != null) 'Early check-in ${timeText(b.earlyCheckIn)}',
+      if (b.lateCheckOut != null) 'Late check-out ${timeText(b.lateCheckOut)}',
+    ].join(' · ');

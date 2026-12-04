@@ -101,6 +101,12 @@ class BookingDetailScreen extends StatelessWidget {
           const SectionLabel('Guest'),
           WhiteCard(
             child: Column(children: [
+              _row('Stay type', b.fullDay ? 'Full Day Stay' : 'Hourly Stay · ${b.stayLabel}'),
+              if (b.fullDay) _row('Check-in', '${dayText(b.checkIn)} ${timeText(b.checkIn)}'),
+              if (b.fullDay) _row('Check-out', '${dayText(b.checkOut)} ${timeText(b.checkOut)}'),
+              if (b.fullDay && b.earlyCheckIn != null) _row('Early check-in', timeText(b.earlyCheckIn)),
+              if (b.fullDay && b.lateCheckOut != null) _row('Late check-out', timeText(b.lateCheckOut)),
+              if (!b.fullDay) _row('Expected check-out', '${dayText(b.checkOut)} ${timeText(b.checkOut)}'),
               _row('Guests', '${b.guests}'),
               _row('Rooms', '${b.rooms}'),
               if (b.idProof.isNotEmpty && api.can('guests')) _row('ID proof', b.idProof),

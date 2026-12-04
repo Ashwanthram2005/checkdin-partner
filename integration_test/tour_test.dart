@@ -109,6 +109,13 @@ void main() {
       await tap(t, find.text('Confirm check-in'), 'Check-in > Confirm');
       await shot(t, 'after_checkin');
     }
+    if (await tap(t, find.textContaining('Full day  '), 'Bookings > Full day filter')) {
+      await shot(t, 'bookings_full_day_filter');
+      await tap(t, find.text('Sample Guest F'), 'Open full-day booking');
+      await shot(t, 'full_day_detail');
+      await back(t);
+      await tap(t, find.textContaining('All  '), 'Bookings > All filter');
+    }
     await tap(t, find.textContaining('In house'), 'Bookings > In house tab');
     await shot(t, 'bookings_in_house');
     if (await tap(t, find.text('Check out'), 'Bookings > Check out')) {
@@ -137,6 +144,7 @@ void main() {
     for (final item in [
       'Hotel ID',
       'Change password',
+      'Services',
       'Switch property',
       'Pricing',
       'Hotel details',
@@ -154,6 +162,12 @@ void main() {
       if (item == 'Change password') {
         await tap(t, find.text('Change password').last, 'Change password > submit empty');
         await shot(t, 'change_password_error');
+      }
+      if (item == 'Services') {
+        if (await tap(t, find.text('Turn off').last, 'Services > Turn off Full Day')) {
+          await shot(t, 'services_turn_off_warning');
+          await tap(t, find.text('Cancel'), 'Services > Cancel');
+        }
       }
       if (item == 'Guest chat') {
         if (await tap(t, find.text('Sample Guest C'), 'Guest chat > open chat')) {

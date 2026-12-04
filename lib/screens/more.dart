@@ -9,6 +9,7 @@ import 'chat.dart';
 import 'hotel.dart';
 import 'photos.dart';
 import 'pricing.dart';
+import 'services_screen.dart';
 import 'reports.dart';
 import 'reviews.dart';
 import 'support.dart';
@@ -30,6 +31,7 @@ class MoreScreen extends StatelessWidget {
         go(Icons.lock_outline_rounded, 'Change password', const ChangePasswordScreen()),
         go(Icons.swap_horiz_rounded, 'Switch property', const PropertiesScreen()),
         const SectionLabel('Property'),
+        go(Icons.tune_rounded, 'Services', const ServicesScreen()),
         if (api.can('pricing')) go(Icons.sell_rounded, 'Pricing', const PricingScreen()),
         go(Icons.apartment_rounded, 'Hotel details', const HotelScreen()),
         go(Icons.photo_library_rounded, 'Photos & amenities', const PhotosScreen()),

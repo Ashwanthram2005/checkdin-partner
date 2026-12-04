@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'api.dart';
 import 'theme.dart';
 
-void open(BuildContext context, Widget screen) => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => screen));
+Future<void> open(BuildContext context, Widget screen) => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => screen));
 
 /// Runs a server action and reports the result. Returns true when it worked.
 Future<bool> attempt(BuildContext context, Future<void> Function() job, {String? done}) async {

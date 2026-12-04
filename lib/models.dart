@@ -44,6 +44,10 @@ class Extension {
 class Booking {
   final String id, reference, guest, phone, stayLabel, paymentStatus;
   final String paymentMethod, idProof, specialRequests;
+
+  /// Full Day Stay (otherwise Hourly Stay), with optional early check-in / late check-out.
+  final bool fullDay;
+  final DateTime? earlyCheckIn, lateCheckOut;
   final List<(String, DateTime?)> timeline;
   final int guests, rooms;
   final DateTime? checkIn, checkOut;
@@ -74,13 +78,16 @@ class Booking {
     this.idProof = '',
     this.specialRequests = '',
     this.timeline = const [],
+    this.fullDay = false,
+    this.earlyCheckIn,
+    this.lateCheckOut,
   });
 
   factory Booking.fromJson(Map<String, dynamic> r) {
     final pb = r['price_breakdown'] is Map ? r['price_breakdown'] as Map : const {};
     final checkIn = _date(r['check_in']) ?? _date(r['date']);
     final hours = _num(r['duration']);
-    final fullDay = r['stay_type'] == 'fullday';
+    final fullDay = isFullDayType(r['stay_type'] ?? r['booking_type'] ?? r['category']);
     return Booking(
       id: '${r['id'] ?? r['reference'] ?? ''}',
       reference: '${r['reference'] ?? r['id'] ?? ''}',
@@ -103,6 +110,9 @@ class Booking {
       idProof: '${r['id_proof'] ?? r['idProof'] ?? ''}',
       specialRequests: '${r['special_requests'] ?? r['specialRequests'] ?? ''}',
       timeline: _timeline(r),
+      fullDay: fullDay,
+      earlyCheckIn: _date(r['early_checkin_time'] ?? r['early_check_in'] ?? r['earlyCheckIn']),
+      lateCheckOut: _date(r['late_checkout_time'] ?? r['late_check_out'] ?? r['lateCheckOut']),
       extension: r['extension_status'] == null
           ? null
           : Extension(
@@ -137,6 +147,9 @@ class Booking {
         idProof: idProof,
         specialRequests: specialRequests,
         timeline: timeline,
+        fullDay: fullDay,
+        earlyCheckIn: earlyCheckIn,
+        lateCheckOut: lateCheckOut,
       );
 }
 
@@ -189,3 +202,7 @@ List<(String, DateTime?)> _timeline(Map<String, dynamic> r) {
   }
   return out;
 }
+
+
+/// The server's name for a full-day booking ("fullday", "full_day", "FULL_DAY", "Full Day Stay"…).
+bool isFullDayType(Object? v) => '${v ?? ''}'.toLowerCase().replaceAll(RegExp('[^a-z]'), '').startsWith('fullday');
