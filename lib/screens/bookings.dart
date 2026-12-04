@@ -103,7 +103,7 @@ class _BookingsScreenState extends State<BookingsScreen> with WidgetsBindingObse
         if (box.maxWidth < 760) return _list(context, wide: false);
         final rows = _rows;
         Booking? sel;
-        for (final b in _all ?? const <Booking>[]) {
+        for (final b in rows) {
           if (b.id == _selected) sel = b;
         }
         sel ??= rows.isEmpty ? null : rows.first;
@@ -154,7 +154,7 @@ class _BookingsScreenState extends State<BookingsScreen> with WidgetsBindingObse
                   Padding(
                     padding: const EdgeInsets.only(right: Sp.sm),
                     child: ChoiceChip(
-                      label: Text('${e.key}  ${(_all ?? const <Booking>[]).where((b) => e.value.contains(b.status)).length}'),
+                      label: Text('${e.key}  ${(_all ?? const <Booking>[]).where((b) => e.value.contains(b.status) && _cat.matches(b)).length}'),
                       selected: _tab == e.key,
                       showCheckmark: false,
                       selectedColor: C.inkBg,
