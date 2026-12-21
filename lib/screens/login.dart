@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../api.dart';
 import '../models.dart';
@@ -140,6 +141,12 @@ class _LoginScreenState extends State<LoginScreen> {
               onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const PasswordScreen()))),
           TapLink('Try sample data', onTap: _sample),
         ]),
+        const SizedBox(height: Sp.xl),
+        const Divider(height: 1),
+        const SizedBox(height: Sp.lg),
+        Text('New to Checkdin?', textAlign: TextAlign.center, style: TextStyle(fontSize: Fs.md, color: C.muted)),
+        const SizedBox(height: Sp.sm),
+        PillBtn('List your hotel', kind: BtnKind.outline, height: 52, expand: true, onTap: listYourHotel),
       ];
     }
     final user = _user;
@@ -300,6 +307,11 @@ class _LoginScreenState extends State<LoginScreen> {
 }
 
 /// Tilted black card, a sibling of the room key on the customer login.
+/// Hotel onboarding happens on the website, not in the app.
+const onboardUrl = 'https://onboard.checkdin.in/';
+
+Future<void> listYourHotel() => launchUrl(Uri.parse(onboardUrl), mode: LaunchMode.externalApplication);
+
 class _ArrivalCard extends StatelessWidget {
   const _ArrivalCard();
   @override

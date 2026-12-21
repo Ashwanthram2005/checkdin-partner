@@ -108,6 +108,7 @@ class _NewTicketScreenState extends State<NewTicketScreen> {
 }
 
 const faqs = [
+  ('How does a new hotel join Checkdin?', 'Apply at onboard.checkdin.in. After approval, the owner gets an email to set a password, then signs in here.'),
   ('How do guests check in?', 'Open the booking, tap Check in, then Send code to guest. Ask the guest for the code and enter it.'),
   ('What if a guest stays past check-out?', 'Their booking shows an "Overdue" tag in red. Check them out as soon as they leave so the room is free again.'),
   ('How do extension requests work?', 'A checked-in guest can ask to stay longer. Approve or decline it under Extension requests before the timer runs out.'),
