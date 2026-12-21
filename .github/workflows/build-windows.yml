@@ -32,6 +32,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
+          retention-days: 5
           name: desktop-screenshots
           path: screenshots/
       - name: Zip the app for testing
@@ -41,6 +42,7 @@ jobs:
         run: dart run msix:create --build-windows false --output-path build/msix --output-name checkdin-partner
       - uses: actions/upload-artifact@v4
         with:
+          retention-days: 5
           name: checkdin-partner-windows
           path: |
             checkdin-partner-windows.zip
