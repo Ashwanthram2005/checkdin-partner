@@ -144,8 +144,8 @@ void main() {
     for (final item in [
       'Hotel ID',
       'Change password',
-      'Services',
       'Switch property',
+      'Services',
       'Pricing',
       'Hotel details',
       'Photos & amenities',
