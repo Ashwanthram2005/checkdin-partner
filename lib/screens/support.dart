@@ -37,7 +37,18 @@ class SupportScreen extends StatelessWidget {
       );
 }
 
-const ticketCategories = ['Bookings', 'Check-in or check-out', 'Payments and payouts', 'Pricing', 'Listing and photos', 'App problem', 'Other'];
+/// Must match the server's list word for word, or the request is refused.
+const ticketCategories = [
+  'Booking Issue',
+  'Guest at the front desk',
+  'Payment Issue',
+  'Payout Issue',
+  'Pricing Issue',
+  'Property Verification',
+  'Account Access',
+  'Technical Issue',
+  'Other',
+];
 
 class NewTicketScreen extends StatefulWidget {
   const NewTicketScreen({super.key});

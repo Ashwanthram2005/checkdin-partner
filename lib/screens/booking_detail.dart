@@ -11,37 +11,49 @@ import 'checkin_sheet.dart';
 import 'chat.dart';
 import 'checkout_sheet.dart';
 
-const _cancelReasons = [
-  'Room not available',
-  'Maintenance issue',
-  'Guest asked to cancel',
-  'Guest could not show valid ID',
-  'Other',
-];
-
 /// Asks for a reason, confirms, then cancels. Returns true when cancelled.
 Future<bool> confirmCancel(BuildContext context, Booking b) async {
   final reason = await showDialog<String>(
     context: context,
     builder: (ctx) => SimpleDialog(
       title: const Text('Why cancel this booking?'),
-      children: [for (final r in _cancelReasons) SimpleDialogOption(onPressed: () => Navigator.pop(ctx, r), child: Text(r))],
-    ),
-  );
-  if (reason == null || !context.mounted) return false;
-  final sure = await showDialog<bool>(
-    context: context,
-    builder: (ctx) => AlertDialog(
-      title: Text('Cancel ${b.guest}\'s booking?'),
-      content: const Text('The guest will be told and refunded as per Checkdin\'s policy. This cannot be undone in the app.'),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Keep booking')),
-        TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text('Cancel booking', style: TextStyle(color: C.red))),
+      children: [
+        for (final r in cancelReasons.entries)
+          SimpleDialogOption(onPressed: () => Navigator.pop(ctx, r.key), child: Text(r.value)),
       ],
     ),
   );
+  if (reason == null || !context.mounted) return false;
+  var comment = '';
+  final sure = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => StatefulBuilder(builder: (ctx, set) {
+      final ready = reason != 'other' || comment.trim().length >= 3;
+      return AlertDialog(
+        scrollable: true,
+        title: Text('Cancel ${b.guest}\'s booking?'),
+        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('The guest will be told and refunded as per Checkdin\'s policy. This cannot be undone in the app.'),
+          if (reason == 'other')
+            TextField(
+              autofocus: true,
+              maxLength: 300,
+              decoration: const InputDecoration(labelText: 'Write the reason'),
+              onChanged: (v) => set(() => comment = v),
+            ),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Keep booking')),
+          TextButton(
+            onPressed: ready ? () => Navigator.pop(ctx, true) : null,
+            child: Text('Cancel booking', style: ready ? TextStyle(color: C.red) : null),
+          ),
+        ],
+      );
+    }),
+  );
   if (sure != true || !context.mounted) return false;
-  return attempt(context, () => cancelBooking(b.id, reason), done: 'Booking cancelled');
+  return attempt(context, () => cancelBooking(b.id, reason, comment: comment.trim()), done: 'Booking cancelled');
 }
 
 class BookingDetailScreen extends StatelessWidget {
@@ -101,7 +113,7 @@ class BookingDetailScreen extends StatelessWidget {
           const SectionLabel('Guest'),
           WhiteCard(
             child: Column(children: [
-              _row('Stay type', b.fullDay ? 'Full Day Stay' : 'Hourly Stay · ${b.stayLabel}'),
+              _row('Stay type', b.fullDay ? 'Full Day Stay' : b.dayUse ? 'Day Use' : 'Hourly Stay · ${b.stayLabel}'),
               if (b.fullDay) _row('Check-in', '${dayText(b.checkIn)} ${timeText(b.checkIn)}'),
               if (b.fullDay) _row('Check-out', '${dayText(b.checkOut)} ${timeText(b.checkOut)}'),
               if (b.fullDay && b.earlyCheckIn != null) _row('Early check-in', timeText(b.earlyCheckIn)),

@@ -47,6 +47,9 @@ class Booking {
 
   /// Full Day Stay (otherwise Hourly Stay), with optional early check-in / late check-out.
   final bool fullDay;
+
+  /// Day Use: 9 AM to 9 PM, or 9 PM to 9 AM.
+  final bool dayUse;
   final DateTime? earlyCheckIn, lateCheckOut;
   final List<(String, DateTime?)> timeline;
   final int guests, rooms;
@@ -79,6 +82,7 @@ class Booking {
     this.specialRequests = '',
     this.timeline = const [],
     this.fullDay = false,
+    this.dayUse = false,
     this.earlyCheckIn,
     this.lateCheckOut,
   });
@@ -88,12 +92,14 @@ class Booking {
     final checkIn = _date(r['check_in']) ?? _date(r['date']);
     final hours = _num(r['duration']);
     final fullDay = isFullDayType(r['stay_type'] ?? r['booking_type'] ?? r['category']);
+    // Older Day Use bookings are stored as hourly with 12 hours.
+    final dayUse = !fullDay && (r['stay_type'] == 'dayuse' || hours == 12);
     return Booking(
       id: '${r['id'] ?? r['reference'] ?? ''}',
       reference: '${r['reference'] ?? r['id'] ?? ''}',
       guest: '${r['guest_name'] ?? r['customer_name'] ?? 'Guest'}',
       phone: '${r['guest_phone'] ?? r['customer_phone'] ?? ''}',
-      stayLabel: fullDay ? 'Full day' : (hours > 0 ? '${hours.round()} hrs' : '—'),
+      stayLabel: fullDay ? 'Full day' : dayUse ? 'Day Use' : (hours > 0 ? '${hours.round()} hrs' : '—'),
       paymentStatus: '${r['payment_status'] ?? ''}',
       guests: _num(r['guests'], 1).round(),
       rooms: _num(r['rooms'], 1).round(),
@@ -111,6 +117,7 @@ class Booking {
       specialRequests: '${r['special_requests'] ?? r['specialRequests'] ?? ''}',
       timeline: _timeline(r),
       fullDay: fullDay,
+      dayUse: dayUse,
       earlyCheckIn: _date(r['early_checkin_time'] ?? r['early_check_in'] ?? r['earlyCheckIn']),
       lateCheckOut: _date(r['late_checkout_time'] ?? r['late_check_out'] ?? r['lateCheckOut']),
       extension: r['extension_status'] == null
@@ -148,6 +155,7 @@ class Booking {
         specialRequests: specialRequests,
         timeline: timeline,
         fullDay: fullDay,
+        dayUse: dayUse,
         earlyCheckIn: earlyCheckIn,
         lateCheckOut: lateCheckOut,
       );

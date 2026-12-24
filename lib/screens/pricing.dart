@@ -8,7 +8,7 @@ const _slots = {
   '3 hours': ('price_3h', 'active_3h'),
   '6 hours': ('price_6h', 'active_6h'),
   '9 hours': ('price_9h', 'active_9h'),
-  '12 hours': ('price_12h', 'active_12h'),
+  'Day Use': ('price_12h', 'active_12h'),
   'Full day': ('price_fullday', 'active_fullday'),
 };
 
@@ -92,6 +92,7 @@ class _PricingFormState extends State<_PricingForm> {
     final editable = api.can('pricing');
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       note('The current server treats these as prices before GST and adds GST for the guest.'),
+      note('Day Use has two fixed slots, 9 AM to 9 PM and 9 PM to 9 AM. One price covers both.'),
       for (final e in _slots.entries)
         Padding(
           padding: const EdgeInsets.only(bottom: Sp.md),

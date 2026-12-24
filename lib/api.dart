@@ -188,13 +188,35 @@ Future<void> signIn(String login, String userId, String password, {required bool
 }
 
 // ── bookings ──
-Future<List<Booking>> getBookings() async => [for (final b in await getList('/api/partner/bookings')) Booking.fromJson(b)];
+/// Every booking of the hotel. The server sends at most 100 at a time.
+Future<List<Booking>> getBookings() async {
+  final rows = <String, Map<String, dynamic>>{}; // by id: a new booking can push a row onto the next page
+  for (var page = 1, pages = 1; page <= pages; page++) {
+    final data = await api.request('/api/partner/bookings?page=$page&limit=100');
+    for (final r in asList(data)) {
+      rows['${r['id']}'] = r;
+    }
+    if (data is Map) pages = int.tryParse('${data['pages']}') ?? 1;
+  }
+  return [for (final r in rows.values) Booking.fromJson(r)];
+}
+
 Future<List<Booking>> getExtensions() async =>
     [for (final b in await getList('/api/partner/extensions')) Booking.fromJson(b)].where((b) => b.extension != null).toList();
-Future<void> sendCheckInOtp(String id) => post('/api/partner/bookings/${_enc(id)}/checkin/send-otp', {'purpose': 'checkin'});
+Future<Map<String, dynamic>> sendCheckInOtp(String id) => post('/api/partner/bookings/${_enc(id)}/checkin/send-otp', {'purpose': 'checkin'});
 Future<void> checkIn(String id, String otp) => post('/api/partner/bookings/${_enc(id)}/checkin', {'purpose': 'checkin', 'otp': otp});
 Future<void> checkOutBooking(String id) => post('/api/partner/bookings/${_enc(id)}/checkout', const <String, Object>{});
-Future<void> cancelBooking(String id, String reason) => post('/api/partner/bookings/${_enc(id)}/cancel', {'reason': reason});
+
+/// The only reasons the server accepts from a hotel. 'other' also needs a comment.
+const cancelReasons = {
+  'room_unavailable': 'Room not available',
+  'maintenance': 'Maintenance or facility problem',
+  'guest_request': 'Guest asked to cancel',
+  'guest_unreachable': 'Could not reach the guest',
+  'other': 'Other',
+};
+Future<void> cancelBooking(String id, String reason, {String comment = ''}) =>
+    post('/api/partner/bookings/${_enc(id)}/cancel', {'reason': reason, if (comment.isNotEmpty) 'comment': comment});
 Future<void> approveExtension(String id) => post('/api/partner/bookings/${_enc(id)}/extension/approve');
 Future<void> rejectExtension(String id, String reason) => post('/api/partner/bookings/${_enc(id)}/extension/reject', {'reason': reason});
 

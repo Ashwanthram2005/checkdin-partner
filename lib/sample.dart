@@ -100,6 +100,7 @@ class SampleApi extends PartnerApi {
   @override
   Future<dynamic> request(String path, {String method = 'GET', Object? body, bool auth = true}) async {
     final data = body is Map ? body : const {};
+    path = path.split('?').first;
     final parts = path.split('/');
     if (path.startsWith('/api/partner/messages')) return _chat(path, method, data);
     if (method == 'GET') {
@@ -139,7 +140,10 @@ class SampleApi extends PartnerApi {
         b['status'] = 'checked_in';
       }
       if (path.endsWith('/checkout')) b['status'] = 'checked_out';
-      if (path.endsWith('/cancel')) b['status'] = 'cancelled';
+      if (path.endsWith('/cancel')) {
+        if (!cancelReasons.containsKey(data['reason'])) throw const ApiError('Choose a cancellation reason.', 400);
+        b['status'] = 'cancelled';
+      }
       if (path.endsWith('/approve')) b['extension_status'] = 'Approved';
       if (path.endsWith('/reject')) b['extension_status'] = 'Rejected';
     }

@@ -10,7 +10,7 @@ import 'pricing.dart';
 const deactivationWarning =
     'Deactivating this service will stop new bookings for this category. Your existing confirmed reservations will remain active and must be honoured.';
 
-/// Hourly Stay and Full Day Stay: on or off for this hotel. Saves straight to the pricing switches.
+/// Hourly Stay, Day Use and Full Day Stay: on or off for this hotel. Saves straight to the pricing switches.
 class ServicesScreen extends StatelessWidget {
   const ServicesScreen({super.key});
 
@@ -25,10 +25,18 @@ class ServicesScreen extends StatelessWidget {
             note('The booking types your hotel offers on Checkdin. Turning one off stops new bookings of that type only.'),
             _ServiceCard(
               name: 'Hourly Stay',
-              detail: '3, 6, 9 and 12-hour slots',
+              detail: '3, 6 and 9-hour slots',
               active: offered.hourly,
-              upcoming: upcoming.where((b) => !b.fullDay).length,
-              onChange: (on) => _set(context, d.$1, hourly: on, reload: reload),
+              upcoming: upcoming.where(Category.hourly.matches).length,
+              onChange: (on) => _set(context, d.$1, Offered.hourlyKeys, on, reload),
+            ),
+            gap(),
+            _ServiceCard(
+              name: 'Day Use',
+              detail: '9 AM to 9 PM, or 9 PM to 9 AM',
+              active: offered.dayUse,
+              upcoming: upcoming.where((b) => b.dayUse).length,
+              onChange: (on) => _set(context, d.$1, const [Offered.dayUseKeys], on, reload),
             ),
             gap(),
             _ServiceCard(
@@ -36,7 +44,7 @@ class ServicesScreen extends StatelessWidget {
               detail: 'Overnight, with your check-in and check-out times',
               active: offered.fullDay,
               upcoming: upcoming.where((b) => b.fullDay).length,
-              onChange: (on) => _set(context, d.$1, fullDay: on, reload: reload),
+              onChange: (on) => _set(context, d.$1, const [Offered.fullDayKeys], on, reload),
             ),
             gap(),
             if (api.can('pricing'))
@@ -50,10 +58,8 @@ class ServicesScreen extends StatelessWidget {
         },
       );
 
-  Future<void> _set(BuildContext context, Map<String, dynamic> pricing,
-      {bool? hourly, bool? fullDay, required Future<void> Function() reload}) async {
-    final keys = hourly != null ? Offered.hourlyKeys : [Offered.fullDayKeys];
-    final on = hourly ?? fullDay!;
+  Future<void> _set(BuildContext context, Map<String, dynamic> pricing, List<(String, String)> keys, bool on,
+      Future<void> Function() reload) async {
     final priced = keys.where((k) => (num.tryParse('${pricing[k.$1] ?? 0}') ?? 0) > 0).toList();
     if (on && priced.isEmpty) {
       toast(context, 'Set a price first, then turn it on');

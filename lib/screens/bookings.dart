@@ -228,7 +228,7 @@ extension on _BookingsScreenState {
         _pay = null;
       });
 
-  /// All bookings / Hourly Stay / Full Day Stay, only those the hotel offers.
+  /// All bookings / Hourly Stay / Day Use / Full Day Stay, only those the hotel offers.
   Widget _categories() {
     final cats = categoriesFor(_offeredNow);
     if (cats.length < 2) return const SizedBox.shrink();
@@ -248,11 +248,16 @@ extension on _BookingsScreenState {
                   duration: const Duration(milliseconds: 150),
                   padding: const EdgeInsets.symmetric(vertical: Sp.sm + 2),
                   decoration: BoxDecoration(color: _cat == c ? C.limeBg : Colors.transparent, borderRadius: BorderRadius.circular(R.pill)),
-                  child: Text(
-                    '${c == Category.all ? 'All' : c == Category.hourly ? 'Hourly' : 'Full day'}  ${all.where(c.matches).length}',
-                    textAlign: TextAlign.center,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w700, color: C.ink),
+                  // Four types must fit side by side on a small phone.
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: Sp.xs),
+                      child: Text(
+                        '${switch (c) { Category.all => 'All', Category.hourly => 'Hourly', Category.dayUse => 'Day Use', Category.fullDay => 'Full day' }}  ${all.where(c.matches).length}',
+                        style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w700, color: C.ink),
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -382,13 +387,13 @@ class BookingCard extends StatelessWidget {
 }
 
 
-/// Small HOURLY / FULL DAY label on a booking.
+/// Small HOURLY / DAY USE / FULL DAY label on a booking.
 class CategoryTag extends StatelessWidget {
   final Booking b;
   const CategoryTag(this.b, {super.key});
   @override
-  Widget build(BuildContext context) => Text(b.fullDay ? 'FULL DAY STAY' : 'HOURLY STAY',
-      style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w800, letterSpacing: 1.1, color: b.fullDay ? C.ink : C.muted));
+  Widget build(BuildContext context) => Text(b.fullDay ? 'FULL DAY STAY' : b.dayUse ? 'DAY USE' : 'HOURLY STAY',
+      style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w800, letterSpacing: 1.1, color: b.fullDay || b.dayUse ? C.ink : C.muted));
 }
 
 /// "Early check-in 10:00 AM · Late check-out 1:00 PM"

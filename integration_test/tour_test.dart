@@ -102,7 +102,7 @@ void main() {
     }
     if (await tap(t, find.text('Check in'), 'Bookings > Check in')) {
       await shot(t, 'checkin_sheet');
-      await tap(t, find.text('Send code to guest'), 'Check-in > Send code');
+      await tap(t, find.text('Send code again'), 'Check-in > Send code');
       await t.enterText(find.byType(TextField).last, '1234');
       await wait(t, 500);
       await shot(t, 'checkin_code_entered');

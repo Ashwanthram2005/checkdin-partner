@@ -32,7 +32,7 @@ void main() {
   });
 
   test('Scenario C: both, and each filter shows the right bookings', () {
-    expect(categoriesFor(Offered.fromPricing(_both)), Category.values);
+    expect(categoriesFor(Offered.fromPricing(_both)), [Category.all, Category.hourly, Category.fullDay]);
     final all = [_b('H1'), _b('H2', pay: 'Pending'), _b('F1', fullDay: true)];
     List<String> ids(Category c) => applyFilters(all, statuses: {Status.upcoming}, category: c).map((b) => b.id).toList();
     expect(ids(Category.all), ['H1', 'H2', 'F1']);

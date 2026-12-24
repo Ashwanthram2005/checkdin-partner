@@ -31,7 +31,7 @@ void main() {
     final previous = api;
     api = SampleApi();
     addTearDown(() => api = previous);
-    await cancelBooking('SAMPLE-101', 'Maintenance issue');
+    await cancelBooking('SAMPLE-101', 'maintenance');
     expect((await getBookings()).firstWhere((b) => b.id == 'SAMPLE-101').status, Status.cancelled);
   });
 
