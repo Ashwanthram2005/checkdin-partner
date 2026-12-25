@@ -15,24 +15,27 @@ Booking _b(String id, {bool fullDay = false, String status = 'confirmed', String
       'duration': fullDay ? 23 : 3,
       'payment_status': pay,
       if (fullDay) 'stay_type': 'FULL_DAY',
-      if (fullDay) 'late_checkout_time': '2026-12-06T13:00:00',
+      if (fullDay) 'price_breakdown': {'lateHours': 2, 'lateTime': '13:00'},
     });
 
-const _hourlyOnly = {'price_3h': 799, 'price_6h': 1199, 'active_fullday': false, 'price_fullday': 2499};
-const _fullDayOnly = {'price_3h': 799, 'active_3h': false, 'price_fullday': 2499};
-const _both = {'price_3h': 799, 'price_fullday': 2499};
+Offered _offers(Set<String> on) => Offered.fromServices({
+      'services': [
+        for (final k in ['hourly', 'fullday']) {'service': k, 'enabled': on.contains(k)}
+      ],
+      'dayUse': {'service': 'dayuse', 'enabled': on.contains('dayuse')},
+    });
 
 void main() {
   test('Scenario A: hourly-only hotel shows All and Hourly only', () {
-    expect(categoriesFor(Offered.fromPricing(_hourlyOnly)), [Category.all, Category.hourly]);
+    expect(categoriesFor(_offers({'hourly'})), [Category.all, Category.hourly]);
   });
 
   test('Scenario B: full-day-only hotel shows All and Full Day only', () {
-    expect(categoriesFor(Offered.fromPricing(_fullDayOnly)), [Category.all, Category.fullDay]);
+    expect(categoriesFor(_offers({'fullday'})), [Category.all, Category.fullDay]);
   });
 
   test('Scenario C: both, and each filter shows the right bookings', () {
-    expect(categoriesFor(Offered.fromPricing(_both)), [Category.all, Category.hourly, Category.fullDay]);
+    expect(categoriesFor(_offers({'hourly', 'fullday'})), [Category.all, Category.hourly, Category.fullDay]);
     final all = [_b('H1'), _b('H2', pay: 'Pending'), _b('F1', fullDay: true)];
     List<String> ids(Category c) => applyFilters(all, statuses: {Status.upcoming}, category: c).map((b) => b.id).toList();
     expect(ids(Category.all), ['H1', 'H2', 'F1']);
@@ -64,7 +67,7 @@ void main() {
     expect(find.textContaining('1 upcoming Full Day Stay booking will still go ahead'), findsOneWidget);
     await t.tap(find.text('Continue'));
     await t.pumpAndSettle();
-    expect(Offered.fromPricing(await getMap('/api/partner/pricing')).fullDay, isFalse);
+    expect(Offered.fromServices(await getMap('/api/partner/services')).fullDay, isFalse);
     expect((await getBookings()).where((b) => b.fullDay).length, 1); // the booking is still there
   });
 }

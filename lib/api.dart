@@ -8,7 +8,7 @@ import 'package:http/http.dart' as http;
 import 'models.dart';
 import 'sample.dart';
 
-const _baseUrl = String.fromEnvironment('API_URL', defaultValue: 'https://checkdin-backend-vxht.onrender.com');
+const _baseUrl = String.fromEnvironment('API_URL', defaultValue: 'https://checkdin-back--checkdin-gbv.asia-east1.hosted.app');
 
 /// True after two requests in a row could not reach the server.
 final offline = ValueNotifier<bool>(false);
@@ -18,7 +18,10 @@ int _failures = 0;
 class ApiError implements Exception {
   final String message;
   final int status;
-  const ApiError(this.message, [this.status = 0]);
+
+  /// The server's name for the problem, for example 'TOO_MANY_ATTEMPTS'. Empty when it sent none.
+  final String code;
+  const ApiError(this.message, [this.status = 0, this.code = '']);
   @override
   String toString() => message;
 }
@@ -60,7 +63,7 @@ abstract class PartnerApi {
   Future<dynamic> request(String path, {String method, Object? body, bool auth});
 
   bool can(String permission) {
-    final p = _permissions[session.roleId] ?? _manager; // unknown roles get Manager access
+    final p = _permissions[session.roleId] ?? const <String>[]; // like the server: an unknown role may do nothing
     return p.contains('all') || p.contains(permission);
   }
 
@@ -131,7 +134,7 @@ class HttpApi extends PartnerApi {
         onExpired?.call();
       }
       final msg = data is Map ? (data['message'] ?? data['error']) : null;
-      throw ApiError('${msg ?? 'Something went wrong (HTTP ${res.statusCode}).'}', res.statusCode);
+      throw ApiError('${msg ?? 'Something went wrong (HTTP ${res.statusCode}).'}', res.statusCode, data is Map ? '${data['code'] ?? ''}' : '');
     }
     return data;
   }
@@ -205,6 +208,10 @@ Future<List<Booking>> getExtensions() async =>
     [for (final b in await getList('/api/partner/extensions')) Booking.fromJson(b)].where((b) => b.extension != null).toList();
 Future<Map<String, dynamic>> sendCheckInOtp(String id) => post('/api/partner/bookings/${_enc(id)}/checkin/send-otp', {'purpose': 'checkin'});
 Future<void> checkIn(String id, String otp) => post('/api/partner/bookings/${_enc(id)}/checkin', {'purpose': 'checkin', 'otp': otp});
+
+/// For a guest who cannot find the OTP: the last 4 digits of the booking's mobile number, after the photo ID was checked.
+Future<void> checkInWithPhone(String id, String last4) => post('/api/partner/bookings/${_enc(id)}/checkin',
+    {'purpose': 'checkin', 'method': 'phone_last4', 'phoneLast4': last4, 'idChecked': true});
 Future<void> checkOutBooking(String id) => post('/api/partner/bookings/${_enc(id)}/checkout', const <String, Object>{});
 
 /// The only reasons the server accepts from a hotel. 'other' also needs a comment.
@@ -217,7 +224,10 @@ const cancelReasons = {
 };
 Future<void> cancelBooking(String id, String reason, {String comment = ''}) =>
     post('/api/partner/bookings/${_enc(id)}/cancel', {'reason': reason, if (comment.isNotEmpty) 'comment': comment});
-Future<void> approveExtension(String id) => post('/api/partner/bookings/${_enc(id)}/extension/approve');
+
+/// Takes a walk-in or other-channel stay off the list. Checkdin bookings are cancelled with [cancelBooking].
+Future<void> removeExternalBooking(String id) => post('/api/partner/external-bookings/${_enc(id)}/cancel');
+Future<Map<String, dynamic>> approveExtension(String id) => post('/api/partner/bookings/${_enc(id)}/extension/approve');
 Future<void> rejectExtension(String id, String reason) => post('/api/partner/bookings/${_enc(id)}/extension/reject', {'reason': reason});
 
 // ── property ──

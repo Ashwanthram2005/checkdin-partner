@@ -81,7 +81,7 @@ class _NewTicketScreenState extends State<NewTicketScreen> {
     final ok = await attempt(
         context,
         () => post('/api/partner/support',
-            {'category': _category, 'subject': subject, 'description': details, 'callback': _callback}),
+            {'category': _category, 'subject': subject, 'description': _callback ? '$details\n\nPlease call me back.' : details}),
         done: 'Request sent. We will get back to you soon.');
     if (!mounted) return;
     setState(() => _busy = false);
@@ -120,16 +120,17 @@ class _NewTicketScreenState extends State<NewTicketScreen> {
 
 const faqs = [
   ('How does a new hotel join Checkdin?', 'Apply at onboard.checkdin.in. After approval, the owner gets an email to set a password, then signs in here.'),
-  ('How do guests check in?', 'Open the booking, tap Check in, then Send code to guest. Ask the guest for the code and enter it.'),
+  ('How do guests check in?', 'Tap Check in on the booking and slide to send the OTP. Ask the guest for it, type it and slide to check in. Always check their photo ID.'),
+  ('What if the guest cannot find the OTP?', 'After sending the OTP, tap "Guest can\'t find OTP?". Ask for the last 4 digits of the mobile number used for the booking, check the photo ID and slide to check in.'),
   ('What if a guest stays past check-out?', 'Their booking shows an "Overdue" tag in red. Check them out as soon as they leave so the room is free again.'),
-  ('How do extension requests work?', 'A checked-in guest can ask to stay longer. Approve or decline it under Extension requests before the timer runs out.'),
+  ('How do extension requests work?', 'A checked-in guest can ask to stay longer. Approve or decline it under Extension requests within 5 minutes. No answer counts as a no. After you approve, the guest pays and the check-out moves.'),
   ('How do I stop new bookings for a while?', 'On Home, switch yourself Offline. Existing bookings stay as they are. Switch back Online when ready.'),
   ('How do I block rooms on a date?', 'Open Rooms, tap the date, and set how many rooms are blocked.'),
-  ('What does Checkdin charge my hotel?', 'Nothing for your first 12 months. After that, a 10% platform fee per stay.'),
-  ('Who can request a payout?', 'Only the property owner, from Earnings, after confirming with a code.'),
+  ('What does Checkdin charge my hotel?', '₹0 in the launch offer. When the offer ends, a fixed fee per booking applies: ₹49 Hourly, ₹79 Day Use, ₹99 Full Day, plus GST. We tell you at least 15 days before.'),
+  ('When do I get paid?', 'Every Wednesday, for stays that ended Monday to Sunday of the week before. On a bank holiday, the next working day. You do not need to ask for it. Earnings shows what is coming.'),
   ('How do I change my bank account?', 'The owner can change it on the Checkdin partner website. It is checked before payouts go to the new account.'),
-  ('How do I add or remove staff?', 'Contact Checkdin support with the person\'s name, phone and role.'),
-  ('Can I cancel a booking?', 'Yes, open an upcoming booking and tap "Cancel this booking". Please do this only when the room really cannot be given.'),
+  ('How do I add or remove staff?', 'Only the owner can do this. Contact Checkdin support with the person\'s name, phone and role.'),
+  ('Can I cancel a booking?', 'Yes, open a confirmed booking and tap "Cancel this booking". The guest gets a full refund. Please do this only when the room really cannot be given.'),
 ];
 
 class FaqScreen extends StatelessWidget {
@@ -172,30 +173,35 @@ void _showTicket(BuildContext context, Map<String, dynamic> t) {
   }
 
   final updated = DateTime.tryParse(v(['updated_at', 'updatedAt', 'created_at', 'createdAt']))?.toLocal();
-  final reply = v(['reply', 'response', 'resolution', 'latest_reply']);
+  final messages = t['messages'] is List ? asList(t['messages']) : const <Map<String, dynamic>>[];
   showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
     backgroundColor: Colors.transparent,
     builder: (_) => BottomBar(
-      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+      child: SingleChildScrollView(
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(v(['subject']).isEmpty ? 'Support request' : v(['subject']), style: const TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w800)),
         gap(Sp.sm),
         infoRow('Reference', '#${v(['reference', 'id'])}'),
         infoRow('Category', v(['category']).isEmpty ? '—' : v(['category'])),
         infoRow('Status', v(['status']).isEmpty ? 'Open' : v(['status'])),
         if (updated != null) infoRow('Last update', dateLabel(updated)),
-        if (v(['description', 'body', 'message']).isNotEmpty) ...[
+        for (final m in messages) ...[
           gap(),
-          Text(v(['description', 'body', 'message']), style: const TextStyle(fontSize: Fs.md)),
-        ],
-        if (reply.isNotEmpty) ...[
-          gap(),
-          WhiteCard(color: C.limeSoft, child: Text('Checkdin: $reply', style: const TextStyle(fontSize: Fs.md))),
+          WhiteCard(
+            color: m['role'] == 'Agent' ? C.limeSoft : C.bg,
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('${m['role'] == 'Agent' ? 'Checkdin' : 'You'} · ${m['at'] ?? ''}', style: TextStyle(fontSize: Fs.sm, color: C.muted)),
+              const SizedBox(height: Sp.xs),
+              Text('${m['body'] ?? ''}', style: const TextStyle(fontSize: Fs.md, height: 1.4)),
+            ]),
+          ),
         ],
         gap(),
         note('Need it faster? Call $supportPhone.'),
-      ]),
+        ]),
+      ),
     ),
   );
 }

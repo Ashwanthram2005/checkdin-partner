@@ -7,7 +7,7 @@ import 'login.dart';
 
 const _roleNames = {'prole1': 'Owner', 'prole2': 'Manager', 'prole3': 'Receptionist', 'prole4': 'Housekeeping', 'prole5': 'Night Auditor'};
 
-String roleName(String id) => _roleNames[id] ?? 'Manager';
+String roleName(String id) => _roleNames[id] ?? 'Unknown role';
 
 // ── profile ──
 

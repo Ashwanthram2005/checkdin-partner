@@ -1,15 +1,17 @@
 import 'dart:convert';
 
-enum Status { upcoming, checkedIn, completed, cancelled, expired, noShow }
+enum Status { upcoming, checkedIn, completed, cancelled, expired, noShow, awaitingPayment }
 
+/// The same status names as the partner website.
 extension StatusLabel on Status {
   String get label => switch (this) {
-        Status.upcoming => 'Upcoming',
-        Status.checkedIn => 'Checked in',
-        Status.completed => 'Completed',
+        Status.upcoming => 'Confirmed',
+        Status.checkedIn => 'Checked In',
+        Status.completed => 'Checked Out',
         Status.cancelled => 'Cancelled',
         Status.expired => 'Expired',
-        Status.noShow => 'No show',
+        Status.noShow => 'No Show',
+        Status.awaitingPayment => 'Awaiting Payment',
       };
 }
 
@@ -21,6 +23,8 @@ Status mapStatus(Object? raw) {
   if (t.contains('no_show') || t.contains('no-show') || t.contains('no show')) return Status.noShow;
   if (t.contains('checked_out') || t.contains('checked out') || t == 'completed') return Status.completed;
   if (t.contains('checked_in') || t.contains('checked in')) return Status.checkedIn;
+  // The guest is still paying: not a booking yet.
+  if (t == 'awaiting_payment' || t == 'awaiting payment') return Status.awaitingPayment;
   return Status.upcoming;
 }
 
@@ -28,14 +32,40 @@ double _num(Object? v, [double d = 0]) => v == null ? d : (double.tryParse('$v')
 
 DateTime? _date(Object? v) => v == null ? null : DateTime.tryParse('$v')?.toLocal();
 
+/// "10:00" on the day of [day].
+DateTime? _at(DateTime? day, Object? time) {
+  final m = RegExp(r'^(\d{1,2}):(\d{2})').firstMatch('${time ?? ''}');
+  return day == null || m == null ? null : DateTime(day.year, day.month, day.day, int.parse(m[1]!), int.parse(m[2]!));
+}
+
+/// "+91 98400 1••••". The last 4 digits can check a guest in, so staff must hear them from the guest.
+String maskPhone(String phone) {
+  final d = phone.replaceAll(RegExp(r'\D'), '');
+  if (d.length < 10) return '';
+  final local = d.substring(d.length - 10);
+  return '+91 ${local.substring(0, 5)} ${local[5]}••••';
+}
+
 /// A guest asking to stay longer.
 class Extension {
   final String status, reason;
   final int hours;
   final double amount;
-  final DateTime? requestedAt;
-  const Extension({required this.status, required this.hours, required this.amount, this.requestedAt, this.reason = ''});
+  final DateTime? requestedAt, newCheckOut;
+
+  /// pending = approved, but the guest has not paid yet, so the check-out has not moved.
+  final String payment;
+  const Extension(
+      {required this.status, required this.hours, required this.amount, this.requestedAt, this.newCheckOut, this.payment = '', this.reason = ''});
   bool get pending => status == 'Requested';
+
+  String get label => switch (status) {
+        'Requested' => 'Waiting for your answer',
+        'Approved' => payment == 'pending' ? 'Approved, guest is paying' : 'Approved',
+        'Rejected' => 'Declined',
+        'Expired' => payment == 'lapsed' ? 'Guest did not pay' : 'Not answered in time',
+        _ => status,
+      };
 
   /// The hotel has 5 minutes to answer.
   Duration? get timeLeft => requestedAt?.add(const Duration(minutes: 5)).difference(DateTime.now());
@@ -44,6 +74,15 @@ class Extension {
 class Booking {
   final String id, reference, guest, phone, stayLabel, paymentStatus;
   final String paymentMethod, idProof, specialRequests;
+
+  /// The mobile number without its last 4 digits, shown before check-in. [phone] is set only while the guest is checked in.
+  final String phoneMasked;
+
+  /// A walk-in or other-channel stay the hotel recorded itself. Checkdin did not sell it.
+  final bool external;
+
+  /// When the server allows check-in (null when it did not say).
+  final DateTime? checkInOpens;
 
   /// Full Day Stay (otherwise Hourly Stay), with optional early check-in / late check-out.
   final bool fullDay;
@@ -85,7 +124,17 @@ class Booking {
     this.dayUse = false,
     this.earlyCheckIn,
     this.lateCheckOut,
+    this.phoneMasked = '',
+    this.external = false,
+    this.checkInOpens,
   });
+
+  /// Same rule as the server: from the time it sent, otherwise from the start of the arrival day.
+  bool checkInOpen([DateTime? now]) {
+    final arrival = checkIn;
+    if (arrival == null) return false;
+    return !(now ?? DateTime.now()).isBefore(checkInOpens ?? DateTime(arrival.year, arrival.month, arrival.day));
+  }
 
   factory Booking.fromJson(Map<String, dynamic> r) {
     final pb = r['price_breakdown'] is Map ? r['price_breakdown'] as Map : const {};
@@ -94,19 +143,26 @@ class Booking {
     final fullDay = isFullDayType(r['stay_type'] ?? r['booking_type'] ?? r['category']);
     // Older Day Use bookings are stored as hourly with 12 hours.
     final dayUse = !fullDay && (r['stay_type'] == 'dayuse' || hours == 12);
+    final status = mapStatus(r['status'] ?? r['booking_status']);
+    final checkOut = _date(r['extended_until']) ??
+        _date(r['check_out']) ??
+        (checkIn != null && hours > 0 ? checkIn.add(Duration(minutes: (hours * 60).round())) : null);
+    final phone = '${r['guest_phone'] ?? r['customer_phone'] ?? ''}';
     return Booking(
       id: '${r['id'] ?? r['reference'] ?? ''}',
       reference: '${r['reference'] ?? r['id'] ?? ''}',
       guest: '${r['guest_name'] ?? r['customer_name'] ?? 'Guest'}',
-      phone: '${r['guest_phone'] ?? r['customer_phone'] ?? ''}',
+      phone: status == Status.checkedIn ? phone : '',
+      phoneMasked: status == Status.upcoming ? '${r['guest_phone_masked'] ?? maskPhone(phone)}' : '',
+      external: '${r['source'] ?? 'checkdin'}'.toLowerCase() != 'checkdin',
+      checkInOpens: _date(r['check_in_opens_at']),
       stayLabel: fullDay ? 'Full day' : dayUse ? 'Day Use' : (hours > 0 ? '${hours.round()} hrs' : '—'),
       paymentStatus: '${r['payment_status'] ?? ''}',
       guests: _num(r['guests'], 1).round(),
       rooms: _num(r['rooms'], 1).round(),
       checkIn: checkIn,
-      checkOut: _date(r['check_out']) ??
-          (checkIn != null && hours > 0 ? checkIn.add(Duration(minutes: (hours * 60).round())) : null),
-      status: mapStatus(r['status']),
+      checkOut: checkOut,
+      status: status,
       amount: _num(r['amount'], _num(pb['total'])),
       paid: _num(r['paid_amount'], _num(pb['paidNow'])),
       payAtHotel: _num(pb['payAtHotel']),
@@ -118,8 +174,8 @@ class Booking {
       timeline: _timeline(r),
       fullDay: fullDay,
       dayUse: dayUse,
-      earlyCheckIn: _date(r['early_checkin_time'] ?? r['early_check_in'] ?? r['earlyCheckIn']),
-      lateCheckOut: _date(r['late_checkout_time'] ?? r['late_check_out'] ?? r['lateCheckOut']),
+      earlyCheckIn: _num(pb['earlyHours']) > 0 ? _at(checkIn, pb['earlyTime']) : null,
+      lateCheckOut: _num(pb['lateHours']) > 0 ? _at(checkOut, pb['lateTime']) : null,
       extension: r['extension_status'] == null
           ? null
           : Extension(
@@ -127,38 +183,12 @@ class Booking {
               hours: _num(r['extension_extra_hours'], 1).round(),
               amount: _num(r['extension_amount']),
               requestedAt: _date(r['extension_requested_at']),
+              newCheckOut: _date(r['extension_check_out']),
+              payment: '${r['extension_payment_status'] ?? ''}',
               reason: '${r['extension_rejection_reason'] ?? ''}',
             ),
     );
   }
-
-  Booking copyWith({Status? status}) => Booking(
-        id: id,
-        reference: reference,
-        guest: guest,
-        phone: phone,
-        stayLabel: stayLabel,
-        paymentStatus: paymentStatus,
-        guests: guests,
-        rooms: rooms,
-        checkIn: checkIn,
-        checkOut: checkOut,
-        status: status ?? this.status,
-        amount: amount,
-        paid: paid,
-        payAtHotel: payAtHotel,
-        base: base,
-        createdAt: createdAt,
-        extension: extension,
-        paymentMethod: paymentMethod,
-        idProof: idProof,
-        specialRequests: specialRequests,
-        timeline: timeline,
-        fullDay: fullDay,
-        dayUse: dayUse,
-        earlyCheckIn: earlyCheckIn,
-        lateCheckOut: lateCheckOut,
-      );
 }
 
 class AccountUser {
@@ -174,8 +204,8 @@ class AccountUser {
 
 
 const _events = {
-  'created': 'Booked', 'booked': 'Booked', 'confirm': 'Confirmed', 'approve': 'Confirmed', 'checkin': 'Checked in',
-  'check_in': 'Checked in', 'checkout': 'Checked out', 'check_out': 'Checked out', 'cancel': 'Cancelled',
+  'created': 'Booked', 'booked': 'Booked', 'confirm': 'Confirmed', 'approve': 'Confirmed', 'checkin': 'Checked In',
+  'check_in': 'Checked In', 'checkout': 'Checked Out', 'check_out': 'Checked Out', 'cancel': 'Cancelled',
 };
 
 String _eventLabel(String raw) {
@@ -203,7 +233,7 @@ List<(String, DateTime?)> _timeline(Map<String, dynamic> r) {
     }
   }
   if (out.isEmpty) {
-    for (final (label, key) in const [('Booked', 'created_at'), ('Checked in', 'check_in_time'), ('Checked out', 'check_out_time')]) {
+    for (final (label, key) in const [('Booked', 'created_at'), ('Checked In', 'check_in_time'), ('Checked Out', 'check_out_time')]) {
       final at = _date(r[key]);
       if (at != null) out.add((label, at));
     }

@@ -25,24 +25,24 @@ class HomeShell extends StatefulWidget {
 class _HomeShellState extends State<HomeShell> {
   int _tab = 0;
 
-  static const _tabs = [
-    ('Home', Icons.home_rounded),
-    ('Bookings', Icons.calendar_month_rounded),
-    ('Rooms', Icons.bed_rounded),
-    ('Earnings', Icons.account_balance_wallet_rounded),
-    ('More', Icons.menu_rounded),
+  static final _all = [
+    ('Home', Icons.home_rounded, const DashboardScreen()),
+    ('Bookings', Icons.calendar_month_rounded, const BookingsScreen()),
+    ('Rooms', Icons.bed_rounded, const AvailabilityScreen()),
+    ('Earnings', Icons.account_balance_wallet_rounded, const EarningsScreen()),
+    ('More', Icons.menu_rounded, const MoreScreen()),
+  ];
+
+  /// Staff who may not see money do not get the Earnings tab.
+  late final List<(String, IconData, Widget)> _tabs = [
+    for (final t in _all)
+      if (t.$1 != 'Earnings' || api.can('finance')) t,
   ];
 
   @override
   Widget build(BuildContext context) {
     // Only the open tab is built, so each one loads fresh data when opened.
-    final page = switch (_tab) {
-      0 => const DashboardScreen(),
-      1 => const BookingsScreen(),
-      2 => const AvailabilityScreen(),
-      3 => const EarningsScreen(),
-      _ => const MoreScreen(),
-    };
+    final page = _tabs[_tab].$3;
     if (isDesktop(context)) return _desktop(page);
     return Scaffold(
       body: page,
@@ -103,7 +103,7 @@ extension on _HomeShellState {
                 ]),
               ),
               const SizedBox(height: Sp.x4),
-              for (var i = 0; i < _HomeShellState._tabs.length; i++)
+              for (var i = 0; i < _tabs.length; i++)
                 Padding(
                   padding: const EdgeInsets.only(bottom: Sp.xs),
                   child: Material(
@@ -115,9 +115,9 @@ extension on _HomeShellState {
                       child: Padding(
                         padding: const EdgeInsets.symmetric(horizontal: Sp.lg, vertical: Sp.md),
                         child: Row(children: [
-                          Icon(_HomeShellState._tabs[i].$2, size: Ic.md, color: i == _tab ? C.lime : C.ink),
+                          Icon(_tabs[i].$2, size: Ic.md, color: i == _tab ? C.lime : C.ink),
                           const SizedBox(width: Sp.md),
-                          Text(_HomeShellState._tabs[i].$1,
+                          Text(_tabs[i].$1,
                               style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w700, color: i == _tab ? C.lime : C.ink)),
                         ]),
                       ),
@@ -153,9 +153,10 @@ class _Page extends StatelessWidget {
 }
 
 class _Today {
-  final List<Booking> bookings, requests;
+  final List<Booking> arrivals, requests;
+  final int inHouse;
   final Map<String, dynamic> settings;
-  const _Today(this.bookings, this.requests, this.settings);
+  const _Today(this.arrivals, this.inHouse, this.requests, this.settings);
 }
 
 class DashboardScreen extends StatefulWidget {
@@ -181,9 +182,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   Future<_Today> _load() async {
-    final bookings = await getBookings();
-    final requests = (await getExtensions()).where((b) => b.extension!.pending).toList();
-    return _Today(bookings, requests, await getSettings());
+    // Only today's rows: this runs every 30 seconds.
+    final got = await Future.wait([getMap('/api/partner/daily-summary?limit=100'), getExtensions(), getSettings()]);
+    final day = got[0] as Map<String, dynamic>, requests = got[1] as List<Booking>, settings = got[2] as Map<String, dynamic>;
+    final arrivals = [for (final r in asList(day['arrivals'])) Booking.fromJson(r)].where((b) => b.status == Status.upcoming && b.checkIn != null).toList()
+      ..sort((a, b) => a.checkIn!.compareTo(b.checkIn!));
+    return _Today(arrivals, int.tryParse('${asMap(day['inHouse'])['count']}') ?? 0, requests.where((b) => b.extension!.pending).toList(), settings);
   }
 
   @override
@@ -194,11 +198,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       back: false,
       load: _load,
       builder: (context, d, reload) {
-        final now = DateTime.now();
-        bool today(DateTime? t) => t != null && t.year == now.year && t.month == now.month && t.day == now.day;
-        final arrivals = d.bookings.where((b) => b.status == Status.upcoming && today(b.checkIn)).toList()
-          ..sort((a, b) => a.checkIn!.compareTo(b.checkIn!));
-        final inHouse = d.bookings.where((b) => b.status == Status.checkedIn).length;
+        final arrivals = d.arrivals;
         final online = d.settings['pauseBookings'] != true;
         Widget stat(String label, int n) => Expanded(
               child: WhiteCard(
@@ -232,7 +232,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           Row(children: [
             stat('Arrivals today', arrivals.length),
             const SizedBox(width: Sp.sm),
-            stat('In house', inHouse),
+            stat('Checked In', d.inHouse),
             const SizedBox(width: Sp.sm),
             stat('Requests', d.requests.length),
           ]),
@@ -247,7 +247,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
           if (arrivals.isEmpty) empty('No more arrivals today', Icons.event_available_rounded),
           for (final b in arrivals)
             tile(Icons.person_outline_rounded, b.guest,
-                sub: '${timeText(b.checkIn)} · ${b.stayLabel} · #${b.reference}', onTap: () => open(context, BookingDetailScreen(b))),
+                sub: '${timeText(b.checkIn)} · ${b.stayLabel} · #${b.reference}', onTap: () async {
+              await open(context, BookingDetailScreen(b));
+              reload();
+            }),
         ];
       },
     );

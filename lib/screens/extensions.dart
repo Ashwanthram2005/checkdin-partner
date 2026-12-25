@@ -8,7 +8,8 @@ import '../models.dart';
 import '../theme.dart';
 import '../widgets.dart';
 
-const _reasons = ['No room available', 'Next guest arriving', 'Room needs cleaning', 'Other'];
+/// The same reasons as the partner website.
+const extensionReasons = ['Capacity Unavailable', 'Housekeeping Requirement', 'Operational Constraints', 'Hotel Policy', 'Other'];
 
 class ExtensionsScreen extends StatefulWidget {
   const ExtensionsScreen({super.key});
@@ -43,14 +44,23 @@ class _ExtensionsScreenState extends State<ExtensionsScreen> {
         context: context,
         builder: (ctx) => SimpleDialog(
           title: const Text('Why decline?'),
-          children: [for (final r in _reasons.take(3)) SimpleDialogOption(onPressed: () => Navigator.pop(ctx, r), child: Text(r))],
+          children: [for (final r in extensionReasons) SimpleDialogOption(onPressed: () => Navigator.pop(ctx, r), child: Text(r))],
         ),
       );
       if (reason == null || !mounted) return;
     }
     _busy = true;
-    await attempt(context, () => approve ? approveExtension(b.id) : rejectExtension(b.id, reason!),
-        done: approve ? 'Extension approved' : 'Extension declined');
+    var guestPays = false;
+    final ok = await attempt(context, () async {
+      if (approve) {
+        guestPays = (await approveExtension(b.id))['payment_required'] == true;
+      } else {
+        await rejectExtension(b.id, reason!);
+      }
+    });
+    if (ok && mounted) {
+      toast(context, !approve ? 'Extension declined' : guestPays ? 'Approved. The check-out moves once the guest pays.' : 'Extension approved');
+    }
     _busy = false;
     await _loader.currentState?.reload();
   }
@@ -65,6 +75,7 @@ class _ExtensionsScreenState extends State<ExtensionsScreen> {
         if (all.isEmpty) return [empty('No extension requests', Icons.more_time_rounded)];
         final sorted = [...all]..sort((a, b) => (a.extension!.pending ? 0 : 1) - (b.extension!.pending ? 0 : 1));
         return [
+          note('You have 5 minutes to answer. No answer counts as a no, and the guest is not charged.'),
           for (final b in sorted)
             Padding(
               padding: const EdgeInsets.only(bottom: Sp.md),
@@ -76,10 +87,10 @@ class _ExtensionsScreenState extends State<ExtensionsScreen> {
                   return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Row(children: [
                       Expanded(child: Text(b.guest, style: const TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w800))),
-                      Tag(e.pending && late ? 'Time over' : e.status),
+                      Tag(e.pending && late ? 'Time over' : e.label),
                     ]),
                     gap(Sp.xs),
-                    Text('+${e.hours} h · ${inr(e.amount)} · check-out now ${timeText(b.checkOut)}', style: TextStyle(color: C.muted)),
+                    Text('+${e.hours} h · ${inr(e.amount)}${e.newCheckOut == null ? '' : ' · new check-out ${dayText(e.newCheckOut)}, ${timeText(e.newCheckOut)}'}', style: TextStyle(color: C.muted)),
                     if (e.pending && !late) ...[
                       gap(),
                       if (left != null)

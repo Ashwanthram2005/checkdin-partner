@@ -22,18 +22,21 @@ class SampleApi extends PartnerApi {
         'amount': amount,
         'payment_status': pay,
         'created_at': _at(start - 20),
+        'check_in_opens_at': _at(start - 12),
         'price_breakdown': {'base': amount, 'payAtHotel': pay == 'Paid' ? 0 : amount},
         'paid_amount': pay == 'Paid' ? amount : 0,
       };
 
   late final List<Map<String, Object?>> _bookings = [
-    _b('SAMPLE-101', 'Sample Guest A', 'confirmed', 1, 3, 849, 'Paid'),
+    {..._b('SAMPLE-101', 'Sample Guest A', 'confirmed', 1, 3, 849, 'Paid'), 'guest_phone_masked': '+91 90000 0••••'},
     _b('SAMPLE-102', 'Sample Guest B', 'confirmed', 5, 6, 1299, 'Pending'),
     {
       ..._b('SAMPLE-103', 'Sample Guest C', 'checked_in', -2, 9, 1699, 'Paid'),
       'extension_status': 'Requested',
       'extension_extra_hours': 1,
       'extension_amount': 200,
+      'extension_check_out': _at(8),
+      'guest_phone': '9000000003',
       'extension_requested_at': DateTime.now().toIso8601String(),
     },
     _b('SAMPLE-104', 'Sample Guest D', 'checked_out', -30, 12, 1899, 'Paid'),
@@ -41,17 +44,64 @@ class SampleApi extends PartnerApi {
     {
       ..._b('SAMPLE-106', 'Sample Guest F', 'confirmed', 26, 23, 2499, 'Paid'),
       'stay_type': 'fullday',
-      'late_checkout_time': _at(26 + 25),
+      'price_breakdown': {'base': 2499, 'lateHours': 2, 'lateTime': '13:00'},
     },
+    {..._b('SAMPLE-107', 'Sample Walk-in', 'confirmed', 6, 3, 0, 'External'), 'source': 'walk_in'},
+    _b('SAMPLE-108', 'Sample Guest H', 'awaiting_payment', 7, 3, 849, 'Pending'),
   ];
 
   final Map<String, Object?> _pricing = {
     'price_3h': 799, 'price_6h': 1199, 'price_9h': 1599, 'price_12h': 1899, 'price_fullday': 2499, //
-    'extra_hour': 200, 'weekend_surcharge': 10,
+    'extra_hour': 200,
+  };
+
+  /// Which stay types are on. Day Use starts off, so turning one on can be tried too.
+  final Map<String, bool> _services = {'hourly': true, 'fullday': true, 'dayuse': false};
+  Map<String, Object?> _service(String s) => {'service': s, 'enabled': _services[s], 'needsPrice': false};
+
+  final Map<String, Object?> _room = {'id': 'room1', 'name': 'Deluxe Room', 'pricePerNight': 2499, 'active': true};
+
+  static String _day(int add) => _at(24 * add).split('T').first;
+
+  static final Map<String, Object?> _revenue = {
+    'summary': {'today': 849, 'month': 18640, 'rangeRevenue': 6420, 'rangeEarnings': 6420},
+    'bookings': {'totals': {'total': 7, 'completed': 5, 'cancelled': 1}},
+    'occupancy': {'range': 42},
+    'durations': [
+      {'label': '3 hours', 'bookings': 4, 'revenue': 3196},
+      {'label': '6 hours', 'bookings': 2, 'revenue': 2398},
+      {'label': 'Full day', 'bookings': 1, 'revenue': 2499},
+    ],
+    'payouts': {
+      'pending': 5640, 'held': 5640, 'waiting': 0, 'releasedThisMonth': 12200, //
+      'weekly': {
+        'late': 0,
+        'dates': {'SAMPLE-104': _day(5)},
+        'payouts': [
+          {'date': _day(5), 'from': _day(-9), 'to': _day(-3), 'amount': 3741, 'open': false},
+          {'date': _day(12), 'from': _day(-2), 'to': _day(4), 'amount': 1899, 'open': true},
+        ],
+      },
+      'extensionTransfers': {'waiting': 0, 'held': 200, 'released': 600},
+      'cancellationShare': {'waiting': 0, 'paid': 799},
+      'bookingFee': {
+        'state': 'offer', 'startsOn': null, 'gstPercent': 18, //
+        'fees': [
+          {'label': 'Hourly', 'fee': 49},
+          {'label': 'Day Use', 'fee': 79},
+          {'label': 'Full Day', 'fee': 99},
+        ],
+      },
+      'rows': [
+        {'reference': 'SAMPLE-104', 'date': _day(-1), 'amount': 1899, 'transferStatus': 'HELD'},
+        {'reference': 'SAMPLE-099', 'date': _day(-10), 'amount': 1299, 'transferStatus': 'RELEASED'},
+      ],
+    },
   };
 
   final Map<String, Object?> _settings = {
     'name': 'Sample Hotel',
+    'rooms': 5,
     'address': '1 Sample Street',
     'city': 'Chennai',
     'state': 'Tamil Nadu',
@@ -78,28 +128,32 @@ class SampleApi extends PartnerApi {
     final parts = path.split('/');
     if (parts.length <= 4) {
       return [
-        for (final e in _threads.entries.where((e) => e.value.isNotEmpty))
-          {
-            'booking_id': e.key,
-            'guest_name': _bookings.firstWhere((b) => b['id'] == e.key)['guest_name'],
-            'last_message': e.value.last['body'],
-            'last_sender': e.value.last['sender'],
-            'last_at': e.value.last['created_at'],
-            'unread': e.value.last['sender'] == 'guest' ? 1 : 0,
-          }
+        for (final b in _bookings.where((b) => b['status'] != 'awaiting_payment'))
+          () {
+            final last = (_threads[b['id']] ?? const []).lastOrNull;
+            return {
+              'id': b['id'],
+              'guest_name': b['guest_name'],
+              'last_body': last?['body'],
+              'last_sender': last?['sender'],
+              'last_at': last?['created_at'],
+              'unread': last?['sender'] == 'guest' ? 1 : 0,
+            };
+          }()
       ];
     }
     final thread = _threads.putIfAbsent(Uri.decodeComponent(parts[4]), () => []);
     if (method == 'POST') {
-      thread.add({'id': 'm${thread.length + 10}', 'sender': 'partner', 'body': data['body'], 'created_at': DateTime.now().toIso8601String()});
+      thread.add({'id': 'm${thread.length + 10}', 'sender': 'hotel', 'body': data['body'], 'created_at': DateTime.now().toIso8601String()});
       return {'ok': true};
     }
-    return thread;
+    return {'data': thread, 'chat': {'open': true}};
   }
 
   @override
   Future<dynamic> request(String path, {String method = 'GET', Object? body, bool auth = true}) async {
     final data = body is Map ? body : const {};
+    final service = Uri.parse(path).queryParameters['service'];
     path = path.split('?').first;
     final parts = path.split('/');
     if (path.startsWith('/api/partner/messages')) return _chat(path, method, data);
@@ -108,12 +162,45 @@ class SampleApi extends PartnerApi {
       if (path.endsWith('/availability')) {
         final now = DateTime.now();
         return [
-          for (var i = 0; i < 7; i++)
+          for (var i = 0; i < 5; i++)
             () {
               final d = DateTime(now.year, now.month, now.day + i);
               final key = '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
-              return _rooms[key] ?? {'date': key, 'allocated': 5, 'booked': i < 2 ? 2 - i : 0, 'blocked': i == 3 ? 1 : 0};
+              return _rooms[key] ?? {
+                'date': key, 'allocated': 0, 'occupied': i < 2 ? 2 - i : 0, 'external': i == 0 ? 1 : 0, 'blocked': i == 3 ? 1 : 0, //
+                'sellable': 5 - (i < 2 ? 2 - i : 0) - (i == 3 ? 1 : 0),
+              };
             }()
+        ];
+      }
+      if (path.endsWith('/daily-summary')) {
+        final now = DateTime.now();
+        bool today(Object? t) => DateTime.parse('$t').difference(DateTime(now.year, now.month, now.day)).inHours < 24;
+        return {
+          'arrivals': {
+            'data': [for (final b in _bookings) if (b['status'] == 'confirmed' && (b['id'] == 'SAMPLE-101' || today(b['check_in']))) b]
+          },
+          'inHouse': {'count': _bookings.where((b) => b['status'] == 'checked_in').length},
+        };
+      }
+      if (path.endsWith('/revenue')) return _revenue;
+      if (path.endsWith('/services')) return {'services': [_service('hourly'), _service('fullday')], 'dayUse': _service('dayuse')};
+      if (path.endsWith('/impact')) return {'count': service == 'fullday' ? 1 : service == 'hourly' ? 3 : 0};
+      if (path.endsWith('/room-types')) return [_room];
+      if (path.endsWith('/audit-log')) {
+        return [
+          {'action': 'Guest checked in', 'actor': 'Sample user', 'time': _at(-2)}
+        ];
+      }
+      if (path.endsWith('/support')) {
+        return [
+          {
+            'reference': 'SUP-SAMPLE', 'subject': 'Bank account change', 'category': 'Payout Issue', 'status': 'In Progress', 'updatedAt': _at(-3), //
+            'messages': [
+              {'role': 'Requester', 'body': 'Please tell me how to change the bank account.', 'at': 'Yesterday, 10:00'},
+              {'role': 'Agent', 'body': 'You can change it on the partner website under Payouts.', 'at': 'Yesterday, 11:30'},
+            ],
+          }
         ];
       }
       if (path.endsWith('/settings')) return _settings;
@@ -128,15 +215,32 @@ class SampleApi extends PartnerApi {
           {'id': 'u1', 'name': 'Sample user', 'roleName': 'Owner', 'active': true}
         ];
       }
-      return <Object>[]; // availability, rules, payouts, tickets, activity log
+      return <Object>[]; // extensions, notes
     }
     if (path.endsWith('/settings')) _settings.addAll(Map<String, Object?>.from(data));
+    if (path.endsWith('/services')) {
+      if (data['enabled'] == false && _services.values.where((on) => on).length == 1) {
+        throw const ApiError('Keep at least one stay type on. To stop all new bookings for a while, pause bookings instead.', 409, 'LAST_SERVICE');
+      }
+      _services['${data['service']}'] = data['enabled'] == true;
+    }
+    if (path.contains('/room-types/')) _room.addAll(Map<String, Object?>.from(data));
+    if (path.contains('/external-bookings/')) _bookings.removeWhere((b) => b['id'] == parts[4]);
     if (path.endsWith('/pricing')) _pricing.addAll(Map<String, Object?>.from(data));
-    if (parts.length > 4 && parts[3] == 'availability') _rooms[parts[4]] = {'date': parts[4], 'booked': 0, ...Map<String, Object?>.from(data)};
+    if (parts.length > 4 && parts[3] == 'availability') {
+      final offered = (data['allocated'] as int) > 0 ? data['allocated'] as int : 5;
+      _rooms[parts[4]] = {'date': parts[4], 'occupied': 0, ...Map<String, Object?>.from(data), 'sellable': offered - (data['blocked'] as int)};
+    }
     if (parts.length > 4 && parts[3] == 'bookings') {
       final b = _bookings.firstWhere((x) => x['id'] == parts[4], orElse: () => <String, Object?>{});
       if (path.endsWith('/checkin')) {
-        if (data['otp'] != '1234') throw const ApiError('Wrong code. In sample mode, use 1234.');
+        if (data['method'] == 'phone_last4') {
+          if (data['phoneLast4'] != '1234') {
+            throw const ApiError("These digits don't match the booking. In sample mode, use 1234.", 400, 'PHONE_DIGITS_MISMATCH');
+          }
+        } else if (data['otp'] != '1234') {
+          throw const ApiError('Wrong OTP. In sample mode, use 1234.', 400, 'OTP_INVALID');
+        }
         b['status'] = 'checked_in';
       }
       if (path.endsWith('/checkout')) b['status'] = 'checked_out';
@@ -144,10 +248,13 @@ class SampleApi extends PartnerApi {
         if (!cancelReasons.containsKey(data['reason'])) throw const ApiError('Choose a cancellation reason.', 400);
         b['status'] = 'cancelled';
       }
-      if (path.endsWith('/approve')) b['extension_status'] = 'Approved';
+      if (path.endsWith('/approve')) {
+        b['extension_status'] = 'Approved';
+        b['extension_payment_status'] = 'pending';
+        return {'payment_required': true};
+      }
       if (path.endsWith('/reject')) b['extension_status'] = 'Rejected';
     }
-    if (path.endsWith('/otp/verify')) return {'challengeToken': 'sample'};
     return <String, Object>{};
   }
 }

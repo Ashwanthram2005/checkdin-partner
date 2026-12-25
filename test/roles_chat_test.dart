@@ -23,7 +23,7 @@ void main() {
     expect(housekeeping.can('checkin') || housekeeping.can('guests'), isFalse);
     expect(night.can('guests') && night.can('finance') && night.can('reports'), isTrue);
     expect(night.can('accept') || night.can('checkin'), isFalse);
-    expect(unknown.can('pricing') && !unknown.isOwner, isTrue); // unknown ids get Manager access
+    expect(unknown.can('bookings') || unknown.isOwner, isFalse); // like the server: an unknown role may do nothing
     expect(_As('prole1').can('anything'), isTrue);
   });
 

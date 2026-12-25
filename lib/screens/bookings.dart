@@ -13,10 +13,10 @@ import 'checkin_sheet.dart';
 import 'checkout_sheet.dart';
 
 const _tabs = <String, Set<Status>>{
-  'Upcoming': {Status.upcoming},
-  'In house': {Status.checkedIn},
-  'Completed': {Status.completed},
-  'Closed': {Status.cancelled, Status.expired, Status.noShow},
+  'Confirmed': {Status.upcoming},
+  'Checked In': {Status.checkedIn},
+  'Checked Out': {Status.completed},
+  'Other': {Status.awaitingPayment, Status.cancelled, Status.expired, Status.noShow},
 };
 
 class BookingsScreen extends StatefulWidget {
@@ -62,7 +62,7 @@ class _BookingsScreenState extends State<BookingsScreen> with WidgetsBindingObse
       final list = await getBookings();
       Offered? offered;
       try {
-        offered = Offered.fromPricing(await getMap('/api/partner/pricing'));
+        offered = Offered.fromServices(await getMap('/api/partner/services'));
       } catch (_) {
         offered = _offered; // keep the last answer; fall back to the bookings below
       }
@@ -87,7 +87,7 @@ class _BookingsScreenState extends State<BookingsScreen> with WidgetsBindingObse
   List<Booking> get _rows {
     final rows = applyFilters(_all ?? const <Booking>[],
         statuses: _tabs[_tab]!, category: _cat, query: _query, day: _day, payment: _pay);
-    final soonestFirst = _tab == 'Upcoming' || _tab == 'In house';
+    final soonestFirst = _tab == 'Confirmed' || _tab == 'Checked In';
     final epoch = DateTime(2000);
     rows.sort((a, b) {
       final c = (a.checkIn ?? epoch).compareTo(b.checkIn ?? epoch);
@@ -137,7 +137,7 @@ class _BookingsScreenState extends State<BookingsScreen> with WidgetsBindingObse
             TextField(
               onChanged: (v) => setState(() => _query = v),
               decoration: InputDecoration(
-                hintText: 'Search guest, reference or phone',
+                hintText: 'Search guest or booking ID',
                 prefixIcon: const Icon(Icons.search_rounded),
                 filled: true,
                 fillColor: C.card,
@@ -316,7 +316,7 @@ class StatusTag extends StatelessWidget {
     final (bg, fg) = switch (status) {
       Status.upcoming => (C.limeBg, C.ink),
       Status.checkedIn => (C.inkBg, C.lime),
-      Status.completed => (C.bg, C.muted),
+      Status.completed || Status.awaitingPayment => (C.bg, C.muted),
       _ => (C.redSoft, C.red),
     };
     return Tag('● ${status.label}', bg: bg, fg: fg);
@@ -371,13 +371,17 @@ class BookingCard extends StatelessWidget {
           const SizedBox(height: Sp.md),
           Tag(overdueText(b)!, bg: C.redSoft, fg: C.red),
         ],
+        if (b.status == Status.upcoming && !b.external && !b.checkInOpen()) ...[
+          const SizedBox(height: Sp.sm),
+          Text(checkInOpensText(b), style: TextStyle(fontSize: Fs.sm, color: C.muted, fontWeight: FontWeight.w600)),
+        ],
         const SizedBox(height: Sp.md),
         Row(children: [
           Text(inr(b.amount), style: const TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w800)),
           const SizedBox(width: Sp.sm),
-          Expanded(child: Text(b.paymentStatus, style: TextStyle(fontSize: Fs.sm, color: C.muted))),
-          if (b.status == Status.upcoming && api.can('checkin')) PillBtn('Check in', kind: BtnKind.dark, height: 42, fontSize: Fs.md, onTap: onCheckIn),
-          if (b.status == Status.checkedIn && api.can('checkout'))
+          Expanded(child: Text(b.external ? 'Added by hotel' : b.paymentStatus, style: TextStyle(fontSize: Fs.sm, color: C.muted))),
+          if (b.status == Status.upcoming && !b.external && b.checkInOpen() && api.can('checkin')) PillBtn('Check in', kind: BtnKind.dark, height: 42, fontSize: Fs.md, onTap: onCheckIn),
+          if (b.status == Status.checkedIn && !b.external && api.can('checkout'))
             PillBtn('Check out', kind: BtnKind.dark, height: 42, fontSize: Fs.md, onTap: onCheckOut),
         ]),
       ]),

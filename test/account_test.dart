@@ -12,19 +12,11 @@ void main() {
     expect(passwordProblem('old1pass', 'newpass12', 'newpass12'), isNull);
   });
 
-  test('payouts are grouped by stage and summed', () {
-    expect(stageOf('Paid'), PayoutStage.paid);
-    expect(stageOf('On Process'), PayoutStage.processing);
-    expect(stageOf('Pending'), PayoutStage.requested);
-    final now = DateTime(2026, 12, 10);
-    final list = [
-      Payout.fromJson({'net': 1000, 'stage': 'Paid', 'paid_at': '2026-12-05T10:00:00'}),
-      Payout.fromJson({'net': 500, 'stage': 'Pending'}),
-    ];
-    final s = Summary.from({}, {}, list, now);
-    expect(s.paidThisMonth, 1000);
-    expect(s.inTransit, 500);
-    expect(Summary.from({'available_balance': 750, 'month_revenue': 9000}, {}, list, now).available, 750);
+  test('a payout row says when the money is sent', () {
+    const days = {'A': '2026-12-30'};
+    expect(payoutNote({'reference': 'A', 'transferStatus': 'HELD'}, days), 'To be sent on Wed, 30 Dec');
+    expect(payoutNote({'reference': 'B', 'transferStatus': 'HELD'}, days), 'Held until the stay ends');
+    expect(payoutNote({'reference': 'A', 'transferStatus': 'RELEASED'}, days), 'Sent to your bank');
   });
 
   test('booking timeline and details are read from the server', () {
@@ -41,7 +33,7 @@ void main() {
     expect(b.idProof, 'Aadhaar');
     expect(b.specialRequests, 'Early check-in');
     expect(b.paymentMethod, 'UPI');
-    expect(b.timeline.map((e) => e.$1), ['Booked', 'Checked in']);
+    expect(b.timeline.map((e) => e.$1), ['Booked', 'Checked In']);
     expect(roleName('prole4'), 'Housekeeping');
   });
 }

@@ -183,3 +183,109 @@ class OfflineGate extends StatelessWidget {
 /// Wide windows (the Windows app, large tablets) get the desktop layout: side menu,
 /// wider pages, and bookings with the list and details side by side.
 bool isDesktop(BuildContext context) => MediaQuery.sizeOf(context).width >= 900;
+
+/// Slide to confirm: for steps a stray tap must not start. The finger (or mouse) has to
+/// drag the knob to the end. Letting go early puts it back. Off while [onDone] is null.
+class SlideBtn extends StatefulWidget {
+  final String label;
+  final Future<void> Function()? onDone;
+  const SlideBtn(this.label, {super.key, required this.onDone});
+  @override
+  State<SlideBtn> createState() => _SlideBtnState();
+}
+
+class _SlideBtnState extends State<SlideBtn> {
+  static const _height = 60.0, _knob = 52.0, _pad = 4.0;
+  double _x = 0;
+  bool _dragging = false, _busy = false;
+
+  Future<void> _run(double end) async {
+    if (_busy || widget.onDone == null) return;
+    setState(() {
+      _busy = true;
+      _dragging = false;
+      _x = end;
+    });
+    try {
+      await widget.onDone!();
+    } finally {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _x = 0;
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final on = widget.onDone != null || _busy;
+    return LayoutBuilder(builder: (context, box) {
+      final end = box.maxWidth - _knob - 2 * _pad;
+      final x = _x.clamp(0.0, end);
+      return Semantics(
+        button: true,
+        enabled: on,
+        label: widget.label,
+        // Screen readers cannot drag; their double tap is a deliberate step.
+        onTap: on && !_busy ? () => _run(end) : null,
+        excludeSemantics: true,
+        child: Container(
+          height: _height,
+          decoration: BoxDecoration(color: on ? C.inkBg : P.line, borderRadius: BorderRadius.circular(R.pill)),
+          child: Stack(children: [
+            Positioned.fill(
+              left: _knob + _pad * 2,
+              right: Sp.lg,
+              child: Opacity(
+                opacity: end <= 0 ? 1 : 1 - x / end,
+                child: Center(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(widget.label,
+                        style: TextStyle(fontSize: Fs.lg, fontWeight: FontWeight.w800, color: on ? C.lime : C.muted2)),
+                  ),
+                ),
+              ),
+            ),
+            AnimatedPositioned(
+              duration: Duration(milliseconds: _dragging ? 0 : 200),
+              curve: Curves.easeOut,
+              left: _pad + x,
+              top: _pad,
+              child: GestureDetector(
+                onHorizontalDragStart: on && !_busy ? (_) => setState(() => _dragging = true) : null,
+                onHorizontalDragUpdate: on && !_busy ? (d) => setState(() => _x = (_x + d.delta.dx).clamp(0.0, end)) : null,
+                onHorizontalDragCancel: () => setState(() => _dragging = false),
+                onHorizontalDragEnd: on && !_busy
+                    ? (_) {
+                        if (_x >= end * .92) {
+                          _run(end);
+                        } else {
+                          setState(() {
+                            _dragging = false;
+                            _x = 0;
+                          });
+                        }
+                      }
+                    : null,
+                child: Container(
+                  width: _knob,
+                  height: _knob,
+                  decoration: BoxDecoration(color: on ? C.lime : C.white, shape: BoxShape.circle),
+                  child: _busy
+                      ? Padding(
+                          padding: const EdgeInsets.all(Sp.lg),
+                          child: CircularProgressIndicator(strokeWidth: 2.4, valueColor: AlwaysStoppedAnimation(C.ink)),
+                        )
+                      : Icon(Icons.keyboard_double_arrow_right_rounded, color: on ? C.ink : C.muted2),
+                ),
+              ),
+            ),
+          ]),
+        ),
+      );
+    });
+  }
+}

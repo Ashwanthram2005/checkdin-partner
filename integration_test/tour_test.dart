@@ -40,6 +40,16 @@ void main() {
     }
   }
 
+  Future<void> slide(WidgetTester t, String what) async {
+    final knob = find.byIcon(Icons.keyboard_double_arrow_right_rounded);
+    if (knob.evaluate().isEmpty) return report.add('FAIL  $what: no slider');
+    await t.ensureVisible(knob);
+    await wait(t, 300);
+    await t.timedDrag(knob, const Offset(900, 0), const Duration(milliseconds: 600));
+    await wait(t);
+    report.add('OK    $what');
+  }
+
   Future<void> back(WidgetTester t) async {
     await app.navigator.currentState?.maybePop();
     await wait(t, 900);
@@ -101,12 +111,21 @@ void main() {
       await back(t);
     }
     if (await tap(t, find.text('Check in'), 'Bookings > Check in')) {
-      await shot(t, 'checkin_sheet');
-      await tap(t, find.text('Send code again'), 'Check-in > Send code');
+      await shot(t, 'checkin_start');
+      await slide(t, 'Check-in > Slide to send OTP');
+      await shot(t, 'checkin_otp');
+      await tap(t, find.text("Guest can't find OTP?"), "Check-in > Guest can't find OTP?");
+      await shot(t, 'checkin_mobile_number');
+      await t.enterText(find.byType(TextField).last, '9999');
+      await tap(t, find.byType(Checkbox), 'Check-in > ID tick');
+      await slide(t, 'Check-in > Slide with wrong digits');
+      await shot(t, 'checkin_wrong_digits');
       await t.enterText(find.byType(TextField).last, '1234');
       await wait(t, 500);
-      await shot(t, 'checkin_code_entered');
-      await tap(t, find.text('Confirm check-in'), 'Check-in > Confirm');
+      await shot(t, 'checkin_ready_to_slide');
+      await slide(t, 'Check-in > Slide to check in');
+      await shot(t, 'checkin_done');
+      await tap(t, find.text('Done'), 'Check-in > Done');
       await shot(t, 'after_checkin');
     }
     if (await tap(t, find.textContaining('Full day  '), 'Bookings > Full day filter')) {
@@ -116,8 +135,8 @@ void main() {
       await back(t);
       await tap(t, find.textContaining('All  '), 'Bookings > All filter');
     }
-    await tap(t, find.textContaining('In house'), 'Bookings > In house tab');
-    await shot(t, 'bookings_in_house');
+    await tap(t, find.textContaining('Checked In  '), 'Bookings > Checked In tab');
+    await shot(t, 'bookings_checked_in');
     if (await tap(t, find.text('Check out'), 'Bookings > Check out')) {
       await shot(t, 'checkout_sheet');
       await tap(t, find.text('Confirm check-out'), 'Check-out > Confirm');
@@ -179,6 +198,10 @@ void main() {
         }
       }
       if (item == 'Support & FAQs') {
+        if (await tap(t, find.text('Bank account change'), 'Support > open a request')) {
+          await shot(t, 'support_replies');
+          await back(t);
+        }
         if (await tap(t, find.text('Raise a support request'), 'Support > Raise request')) {
           await shot(t, 'new_request');
           await back(t);

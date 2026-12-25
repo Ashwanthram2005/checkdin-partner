@@ -1,22 +1,20 @@
 import 'models.dart';
 
-/// The booking categories a hotel offers, read from its pricing switches:
-/// Hourly Stay if any of the 3/6/9-hour slots is on and priced; Day Use and Full Day Stay by their own switch.
+/// The booking categories a hotel offers, as the server's stay type switches say.
 class Offered {
   final bool hourly, dayUse, fullDay;
   const Offered({required this.hourly, required this.dayUse, required this.fullDay});
 
-  static const hourlyKeys = [('price_3h', 'active_3h'), ('price_6h', 'active_6h'), ('price_9h', 'active_9h')];
-  static const dayUseKeys = ('price_12h', 'active_12h');
-  static const fullDayKeys = ('price_fullday', 'active_fullday');
+  /// From GET /api/partner/services.
+  factory Offered.fromServices(Map<String, dynamic> d) {
+    final on = {
+      for (final s in [...(d['services'] as List? ?? const []), d['dayUse']])
+        if (s is Map && s['enabled'] == true) s['service'],
+    };
+    return Offered(hourly: on.contains('hourly'), dayUse: on.contains('dayuse'), fullDay: on.contains('fullday'));
+  }
 
-  static bool _on(Map<String, dynamic> p, (String, String) k) =>
-      p[k.$2] != false && p[k.$2] != 0 && (num.tryParse('${p[k.$1] ?? 0}') ?? 0) > 0;
-
-  factory Offered.fromPricing(Map<String, dynamic> p) =>
-      Offered(hourly: hourlyKeys.any((k) => _on(p, k)), dayUse: _on(p, dayUseKeys), fullDay: _on(p, fullDayKeys));
-
-  /// Used only when the pricing could not be read: what the bookings themselves show.
+  /// Used only when the switches could not be read: what the bookings themselves show.
   factory Offered.fromBookings(List<Booking> all) => Offered(
         hourly: all.isEmpty || all.any(Category.hourly.matches),
         dayUse: all.any((b) => b.dayUse),

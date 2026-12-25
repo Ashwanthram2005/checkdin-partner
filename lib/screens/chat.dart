@@ -8,14 +8,9 @@ import '../format.dart';
 import '../models.dart';
 import '../theme.dart';
 import '../widgets.dart';
-import 'messages.dart';
 
 // ── data ──
 
-/// Thrown when the server has no chat endpoints, so the app can offer WhatsApp instead.
-class ChatUnavailable implements Exception {}
-
-bool _missing(Object e) => e is ApiError && (e.status == 404 || e.status == 501);
 DateTime? _date(Object? v) => v == null ? null : DateTime.tryParse('$v')?.toLocal();
 String _text(Map<String, dynamic> r, List<String> keys) {
   for (final k in keys) {
@@ -24,7 +19,7 @@ String _text(Map<String, dynamic> r, List<String> keys) {
   return '';
 }
 
-bool _isGuest(Object? sender) => const ['guest', 'customer', 'user'].contains('${sender ?? ''}'.toLowerCase());
+bool _isGuest(Object? sender) => '$sender' == 'guest';
 
 class ChatMessage {
   final String id, body;
@@ -48,55 +43,35 @@ class Conversation {
   factory Conversation.fromJson(Map<String, dynamic> r) => Conversation(
         bookingId: _text(r, ['booking_id', 'bookingId', 'id']),
         guest: _text(r, ['guest_name', 'customer_name', 'guest', 'name']),
-        last: _text(r, ['last_message', 'body', 'message']),
-        lastFromGuest: _isGuest(r['last_sender'] ?? r['sender']),
-        at: _date(r['last_at'] ?? r['updated_at'] ?? r['created_at']),
+        last: _text(r, ['last_body']),
+        lastFromGuest: _isGuest(r['last_sender']),
+        at: _date(r['last_at']),
         unread: int.tryParse('${r['unread'] ?? r['unread_count'] ?? 0}') ?? 0,
       );
 }
 
-Future<List<Conversation>> getConversations() async {
-  try {
-    return [for (final r in await getList('/api/partner/messages')) Conversation.fromJson(r)];
-  } catch (e) {
-    if (_missing(e)) throw ChatUnavailable();
-    rethrow;
-  }
-}
+/// The server lists every booking; [Conversation.last] is empty while nobody has written yet.
+Future<List<Conversation>> getConversations() async => [
+      for (final r in await getList('/api/partner/messages'))
+        if ('${r['last_body'] ?? ''}'.isNotEmpty) Conversation.fromJson(r)
+    ];
 
-// The portal uses /messages/:bookingId; an older server draft used /bookings/:id/messages.
-List<String> _threadPaths(String id) {
-  final e = Uri.encodeComponent(id);
-  return ['/api/partner/messages/$e', '/api/partner/bookings/$e/messages'];
-}
+String _threadPath(String id) => '/api/partner/messages/${Uri.encodeComponent(id)}';
 
-int _route = 0;
-
-Future<List<ChatMessage>> getThread(String bookingId) async {
-  final paths = _threadPaths(bookingId);
-  for (var i = 0; i < paths.length; i++) {
-    final at = (_route + i) % paths.length;
-    try {
-      final rows = await getList(paths[at]);
-      _route = at;
-      return [for (final r in rows) ChatMessage.fromJson(r)]..sort((a, b) => a.at.compareTo(b.at));
-    } catch (e) {
-      if (!_missing(e)) rethrow;
-    }
-  }
-  throw ChatUnavailable();
+/// The messages, and whether the server still lets the hotel write.
+Future<({List<ChatMessage> messages, bool open, String reason})> getThread(String bookingId) async {
+  final data = await api.request(_threadPath(bookingId));
+  final chat = asMap(data is Map ? data['chat'] : null);
+  return (
+    messages: [for (final r in asList(data)) ChatMessage.fromJson(r)]..sort((a, b) => a.at.compareTo(b.at)),
+    open: chat['open'] != false,
+    reason: '${chat['reason'] ?? ''}',
+  );
 }
 
 const maxMessage = 1000;
 
-Future<void> sendMessage(String bookingId, String body) async {
-  try {
-    await post(_threadPaths(bookingId)[_route], {'body': body, 'message': body});
-  } catch (e) {
-    if (_missing(e)) throw ChatUnavailable();
-    rethrow;
-  }
-}
+Future<void> sendMessage(String bookingId, String body) => post(_threadPath(bookingId), {'body': body});
 
 /// The three ready messages from the partner portal.
 Map<String, String> quickReplies(String guest, DateTime? checkOut) {
@@ -122,7 +97,6 @@ class ConversationsScreen extends StatefulWidget {
 class _ConversationsScreenState extends State<ConversationsScreen> {
   List<Conversation>? _chats;
   List<Booking> _bookings = const [];
-  bool _off = false;
   String? _error;
   String _search = '';
   Timer? _timer;
@@ -153,9 +127,6 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
         _bookings = bookings;
         _error = null;
       });
-    } on ChatUnavailable {
-      if (mounted) setState(() => _off = true);
-      _timer?.cancel();
     } catch (e) {
       if (mounted) setState(() => _error = e is ApiError ? e.message : 'Could not load chats.');
     } finally {
@@ -187,7 +158,7 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
     }).toList();
     final talking = {for (final c in _chats ?? const <Conversation>[]) c.bookingId};
     final others = _bookings
-        .where((b) => (b.status == Status.checkedIn || b.status == Status.upcoming) && !talking.contains(b.id))
+        .where((b) => (b.status == Status.checkedIn || b.status == Status.upcoming) && !b.external && !talking.contains(b.id))
         .where((b) => q.isEmpty || b.guest.toLowerCase().contains(q))
         .toList();
 
@@ -199,10 +170,7 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
           child: ListView(padding: const EdgeInsets.all(Sp.xl), children: [
             const TitleBar(title: 'Guest chat'),
             gap(Sp.lg),
-            if (_off) ...[
-              note("In-app chat isn't switched on on the server yet. You can still message guests on WhatsApp."),
-              PillBtn('Message on WhatsApp', kind: BtnKind.dark, expand: true, onTap: () => open(context, const MessagesScreen())),
-            ] else if (_chats == null && _error == null)
+            if (_chats == null && _error == null)
               const Padding(padding: EdgeInsets.all(Sp.x4), child: Center(child: CircularProgressIndicator()))
             else ...[
               if (_error != null) note(_error!),
@@ -261,7 +229,8 @@ class ChatScreen extends StatefulWidget {
 class _ChatScreenState extends State<ChatScreen> {
   final _input = TextEditingController();
   List<ChatMessage>? _messages;
-  bool _off = false, _sending = false, _busy = false;
+  String _reason = '';
+  bool _open = true, _sending = false, _busy = false;
   String? _error;
   Timer? _timer;
 
@@ -286,13 +255,12 @@ class _ChatScreenState extends State<ChatScreen> {
       final m = await getThread(widget.bookingId);
       if (mounted) {
         setState(() {
-          _messages = m;
+          _messages = m.messages;
+          _open = m.open;
+          _reason = m.reason;
           _error = null;
         });
       }
-    } on ChatUnavailable {
-      _timer?.cancel();
-      if (mounted) setState(() => _off = true);
     } catch (e) {
       if (mounted) setState(() => _error = e is ApiError ? e.message : 'Could not load messages.');
     } finally {
@@ -331,12 +299,7 @@ class _ChatScreenState extends State<ChatScreen> {
             ),
           ),
           Expanded(
-            child: _off
-                ? ListView(padding: const EdgeInsets.all(Sp.xl), children: [
-                    note("In-app chat isn't switched on on the server yet. You can still message guests on WhatsApp."),
-                    PillBtn('Message on WhatsApp', kind: BtnKind.dark, expand: true, onTap: () => open(context, const MessagesScreen())),
-                  ])
-                : _messages == null && _error == null
+            child: _messages == null && _error == null
                     ? const Center(child: CircularProgressIndicator())
                     : ListView(
                         reverse: true,
@@ -348,7 +311,13 @@ class _ChatScreenState extends State<ChatScreen> {
                         ],
                       ),
           ),
-          if (!_off) _composer(),
+          if (_open)
+            _composer()
+          else
+            BottomBar(
+              child: Text(_reason == 'cancelled' ? 'This chat is closed because the booking was cancelled.' : 'This chat closed 24 hours after check-out.',
+                  textAlign: TextAlign.center, style: TextStyle(color: C.muted)),
+            ),
         ]),
       ),
     );

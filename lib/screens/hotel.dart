@@ -16,6 +16,15 @@ const _fields = {
   'contactEmail': 'Contact email',
 };
 
+/// The server accepts only these names.
+const indianStates = [
+  'Andaman and Nicobar Islands', 'Andhra Pradesh', 'Arunachal Pradesh', 'Assam', 'Bihar', 'Chandigarh', 'Chhattisgarh', //
+  'Dadra and Nagar Haveli and Daman and Diu', 'Delhi', 'Goa', 'Gujarat', 'Haryana', 'Himachal Pradesh', 'Jammu and Kashmir',
+  'Jharkhand', 'Karnataka', 'Kerala', 'Ladakh', 'Lakshadweep', 'Madhya Pradesh', 'Maharashtra', 'Manipur', 'Meghalaya', 'Mizoram',
+  'Nagaland', 'Odisha', 'Puducherry', 'Punjab', 'Rajasthan', 'Sikkim', 'Tamil Nadu', 'Telangana', 'Tripura', 'Uttar Pradesh',
+  'Uttarakhand', 'West Bengal',
+];
+
 class HotelScreen extends StatelessWidget {
   const HotelScreen({super.key});
   @override
@@ -83,19 +92,29 @@ class _HotelFormState extends State<_HotelForm> {
       for (final e in _fields.entries)
         Padding(
           padding: const EdgeInsets.only(bottom: Sp.md),
-          child: TextField(controller: _text[e.key], enabled: editable, maxLines: e.key == 'description' ? 4 : 1, decoration: boxed(e.value)),
+          child: e.key == 'state'
+              ? DropdownButtonFormField<String>(
+                  initialValue: indianStates.contains(_text['state']!.text) ? _text['state']!.text : null,
+                  isExpanded: true,
+                  decoration: boxed(e.value),
+                  items: [for (final s in indianStates) DropdownMenuItem(value: s, child: Text(s, overflow: TextOverflow.ellipsis))],
+                  onChanged: editable ? (v) => _text['state']!.text = v ?? '' : null,
+                )
+              : TextField(controller: _text[e.key], enabled: editable, maxLines: e.key == 'description' ? 4 : 1, decoration: boxed(e.value)),
         ),
       if (editable) PillBtn('Save', kind: BtnKind.dark, expand: true, loading: _saving, onTap: _save),
-      const SectionLabel('Bank and tax (view only)'),
-      WhiteCard(
+      if (api.isOwner) ...[
+        const SectionLabel('Bank and tax (view only)'),
+        WhiteCard(
         child: Column(children: [
           infoRow('Bank', '${bank['bankName'] ?? '—'} ••${bank['accountLast4'] ?? ''}'),
           infoRow('PAN', '${bank['panStatus'] ?? '—'}'),
           infoRow('GST', '${bank['gstStatus'] ?? '—'}'),
         ]),
       ),
-      gap(),
-      note('Change these on the partner website on a computer.'),
+        gap(),
+        note('Change these on the partner website on a computer.'),
+      ],
     ]);
   }
 }

@@ -33,7 +33,7 @@ Future<bool> confirmCancel(BuildContext context, Booking b) async {
         scrollable: true,
         title: Text('Cancel ${b.guest}\'s booking?'),
         content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Text('The guest will be told and refunded as per Checkdin\'s policy. This cannot be undone in the app.'),
+          const Text('The guest is told and gets a full refund. This cannot be undone in the app.'),
           if (reason == 'other')
             TextField(
               autofocus: true,
@@ -54,6 +54,29 @@ Future<bool> confirmCancel(BuildContext context, Booking b) async {
   );
   if (sure != true || !context.mounted) return false;
   return attempt(context, () => cancelBooking(b.id, reason, comment: comment.trim()), done: 'Booking cancelled');
+}
+
+/// Takes a walk-in or other-channel stay off the list and frees its room. Returns true when removed.
+Future<bool> confirmRemove(BuildContext context, Booking b) async {
+  final sure = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text('Remove ${b.guest}\'s stay?'),
+      content: const Text('You added this stay yourself. Removing it frees the room. No money moves.'),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Keep')),
+        TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text('Remove', style: TextStyle(color: C.red))),
+      ],
+    ),
+  );
+  if (sure != true || !context.mounted) return false;
+  return attempt(context, () => removeExternalBooking(b.id), done: 'Stay removed');
+}
+
+/// "Check-in opens Fri, 25 Dec, 2:00 PM"
+String checkInOpensText(Booking b) {
+  final at = b.checkInOpens ?? b.checkIn;
+  return b.checkInOpens == null ? 'Check-in opens on ${dayText(at)}' : 'Check-in opens ${dayText(at)}, ${timeText(at)}';
 }
 
 class BookingDetailScreen extends StatelessWidget {
@@ -81,8 +104,9 @@ class BookingDetailScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final canCheckOut = b.status == Status.checkedIn && api.can('checkout');
-    final canCheckIn = b.status == Status.upcoming && api.can('checkin');
+    final canCheckOut = b.status == Status.checkedIn && !b.external && api.can('checkout');
+    final arriving = b.status == Status.upcoming && !b.external && api.can('checkin');
+    final canCheckIn = arriving && b.checkInOpen();
     final canCall = b.phone.isNotEmpty && api.can('guests');
     return Scaffold(
       body: SafeArea(
@@ -96,7 +120,10 @@ class BookingDetailScreen extends StatelessWidget {
           WhiteCard(
             radius: R.xl,
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              StatusTag(b.status),
+              Row(children: [
+                StatusTag(b.status),
+                if (b.external) ...[const SizedBox(width: Sp.sm), Tag('Added by hotel', bg: C.bg, fg: C.muted)],
+              ]),
               const SizedBox(height: Sp.md),
               Text(b.guest, style: const TextStyle(fontSize: Fs.h2, fontWeight: FontWeight.w800)),
               Text('#${b.reference}', style: TextStyle(fontSize: Fs.base, color: C.muted)),
@@ -122,7 +149,12 @@ class BookingDetailScreen extends StatelessWidget {
               _row('Guests', '${b.guests}'),
               _row('Rooms', '${b.rooms}'),
               if (b.idProof.isNotEmpty && api.can('guests')) _row('ID proof', b.idProof),
-              if (b.phone.isNotEmpty && api.can('guests')) _row('Phone', b.phone),
+              if (b.phone.isNotEmpty && api.can('guests')) _row('Mobile', b.phone),
+              if (b.phoneMasked.isNotEmpty && api.can('guests')) ...[
+                _row('Mobile', b.phoneMasked),
+                Text('Full number shows after check-in. Use guest chat to contact the guest.',
+                    style: TextStyle(fontSize: Fs.sm, color: C.muted, height: 1.4)),
+              ],
             ]),
           ),
           if (b.extension != null) ...[
@@ -131,11 +163,11 @@ class BookingDetailScreen extends StatelessWidget {
               child: Column(children: [
                 _row('Extra time', '+${b.extension!.hours} h'),
                 _row('Charge', inr(b.extension!.amount)),
-                _row('Status', b.extension!.status),
+                _row('Status', b.extension!.label),
               ]),
             ),
           ],
-          if (api.can('guests') && (b.status == Status.upcoming || b.status == Status.checkedIn)) ...[
+          if (api.can('guests') && !b.external && (b.status == Status.upcoming || b.status == Status.checkedIn)) ...[
             gap(),
             tile(Icons.chat_rounded, 'Message ${b.guest.split(' ').first}',
                 onTap: () => open(context, ChatScreen(bookingId: b.id, guest: b.guest, phone: b.phone, checkOut: b.checkOut))),
@@ -160,11 +192,12 @@ class BookingDetailScreen extends StatelessWidget {
               ]),
             ),
           ],
+          if (arriving && !canCheckIn) ...[gap(Sp.lg), note(checkInOpensText(b))],
           if (b.status == Status.upcoming && api.can('reject')) ...[
             gap(Sp.lg),
             Center(
-              child: TapLink('Cancel this booking', style: TextStyle(color: C.red, fontWeight: FontWeight.w700), onTap: () async {
-                if (await confirmCancel(context, b) && context.mounted) _finish(context);
+              child: TapLink(b.external ? 'Remove this stay' : 'Cancel this booking', style: TextStyle(color: C.red, fontWeight: FontWeight.w700), onTap: () async {
+                if (await (b.external ? confirmRemove(context, b) : confirmCancel(context, b)) && context.mounted) _finish(context);
               }),
             ),
           ],

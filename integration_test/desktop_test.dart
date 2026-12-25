@@ -47,6 +47,13 @@ void main() {
     await shot(t, 'bookings_split');
     await tap(t, find.text('Sample Guest B'));
     await shot(t, 'bookings_other_selected');
+    await tap(t, find.text('Check in'));
+    await shot(t, 'checkin_sheet');
+    await t.timedDrag(find.byIcon(Icons.keyboard_double_arrow_right_rounded), const Offset(1900, 0), const Duration(milliseconds: 600));
+    await wait(t);
+    await shot(t, 'checkin_otp');
+    app.navigator.currentState?.pop();
+    await wait(t);
     await tap(t, find.textContaining('Full day  '));
     await shot(t, 'bookings_full_day');
     await tap(t, find.text('Sample Guest F'));

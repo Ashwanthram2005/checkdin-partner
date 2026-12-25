@@ -23,7 +23,7 @@ class NotificationsScreen extends StatelessWidget {
       }
       final e = b.extension;
       if (e?.requestedAt != null) {
-        out.add((e!.requestedAt!, Icons.more_time_rounded, 'Extension ${e.status.toLowerCase()}', '${b.guest} · +${e.hours} h', const ExtensionsScreen()));
+        out.add((e!.requestedAt!, Icons.more_time_rounded, 'Extension request', '${b.guest} · +${e.hours} h · ${e.label}', const ExtensionsScreen()));
       }
     }
     for (final r in await getList('/api/partner/reviews')) {

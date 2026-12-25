@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 
 import '../api.dart';
-import '../models.dart';
 import '../theme.dart';
 import '../widgets.dart';
-import 'earnings.dart';
+
+double _n(Object? v) => double.tryParse('${v ?? ''}') ?? 0;
+String _key(DateTime d) => '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
 class ReportsScreen extends StatefulWidget {
   const ReportsScreen({super.key});
@@ -13,45 +14,51 @@ class ReportsScreen extends StatefulWidget {
 }
 
 class _ReportsScreenState extends State<ReportsScreen> {
+  final _loader = GlobalKey<LoaderState<Map<String, dynamic>>>();
   int _range = 0;
 
+  Future<Map<String, dynamic>> _load() {
+    final now = DateTime.now();
+    final from = DateTime(now.year, now.month, now.day - (_range == 0 ? 6 : 29));
+    return getMap('/api/partner/revenue?from=${_key(from)}&to=${_key(now)}');
+  }
+
   @override
-  Widget build(BuildContext context) => Loader<List<Booking>>(
+  Widget build(BuildContext context) => Loader<Map<String, dynamic>>(
+        key: _loader,
         title: 'Reports',
-        load: getBookings,
-        builder: (context, all, _) {
-          final days = _range == 0 ? 7 : 30;
-          final now = DateTime.now();
-          final from = DateTime(now.year, now.month, now.day - days + 1);
-          final to = DateTime(now.year, now.month, now.day + 1);
-          final rows = all.where((b) => b.checkIn != null && !b.checkIn!.isBefore(from) && b.checkIn!.isBefore(to)).toList();
-          final stays = rows.where(earned).toList();
-          final value = stays.fold<double>(0, (t, b) => t + hotelShare(b));
-          final lengths = <String, int>{};
-          for (final b in stays) {
-            lengths[b.stayLabel] = (lengths[b.stayLabel] ?? 0) + 1;
-          }
+        load: _load,
+        builder: (context, r, _) {
+          final totals = asMap(asMap(r['bookings'])['totals']), sum = asMap(r['summary']), rooms = asMap(r['occupancy']);
+          final lengths = r['durations'] is List ? asList(r['durations']) : const <Map<String, dynamic>>[];
+          final stays = lengths.fold<double>(0, (t, d) => t + _n(d['bookings']));
           return [
-            SegmentPill(options: const ['7 days', '30 days'], selected: _range, onChanged: (i) => setState(() => _range = i)),
+            SegmentPill(
+                options: const ['7 days', '30 days'],
+                selected: _range,
+                onChanged: (i) {
+                  setState(() => _range = i);
+                  _loader.currentState?.reload();
+                }),
             gap(Sp.lg),
             WhiteCard(
               child: Column(children: [
-                infoRow('Bookings', '${rows.length}'),
-                infoRow('Stays (checked in or completed)', '${stays.length}'),
-                infoRow('Cancelled', '${rows.where((b) => b.status == Status.cancelled).length}'),
-                infoRow('No shows', '${rows.where((b) => b.status == Status.noShow).length}'),
-                infoRow('Earnings (estimate)', inr(value)),
-                infoRow('Average per stay', inr(stays.isEmpty ? 0 : value / stays.length)),
+                infoRow('Bookings', '${_n(totals['total']).round()}'),
+                infoRow('Checked Out', '${_n(totals['completed']).round()}'),
+                infoRow('Cancelled', '${_n(totals['cancelled']).round()}'),
+                infoRow('Sales', inr(_n(sum['rangeRevenue']))),
+                infoRow('Your earnings', inr(_n(sum['rangeEarnings']))),
+                infoRow('Rooms filled', '${_n(rooms['range']).round()}%'),
               ]),
             ),
             const SectionLabel('Stay lengths'),
             if (lengths.isEmpty) empty('No stays in this period', Icons.bar_chart_rounded),
-            for (final e in lengths.entries)
+            for (final d in lengths)
               Padding(
                 padding: const EdgeInsets.only(bottom: Sp.md),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  infoRow(e.key, '${e.value}'),
-                  LinearProgressIndicator(value: e.value / stays.length, minHeight: 8, color: C.ink, backgroundColor: C.track),
+                  infoRow('${d['label']}', '${_n(d['bookings']).round()} · ${inr(_n(d['revenue']))}'),
+                  LinearProgressIndicator(value: stays == 0 ? 0 : _n(d['bookings']) / stays, minHeight: 8, color: C.ink, backgroundColor: C.track),
                 ]),
               ),
           ];

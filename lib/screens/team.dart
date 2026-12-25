@@ -18,7 +18,7 @@ class TeamScreen extends StatelessWidget {
                 sub: '${m['roleName'] ?? m['role_name'] ?? m['roleId'] ?? ''}',
                 trailing: m['active'] == false ? const Tag('Inactive') : null),
           gap(),
-          note('To add or change a team member, contact Checkdin partner support.'),
+          note('Only the owner can add or remove staff. To change your team, the owner contacts Checkdin support.'),
         ],
       );
 }
