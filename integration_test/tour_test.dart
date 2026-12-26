@@ -26,7 +26,9 @@ void main() {
   Future<bool> tap(WidgetTester t, Finder f, String what) async {
     try {
       if (f.evaluate().isEmpty && vertical.evaluate().isNotEmpty) {
-        await t.scrollUntilVisible(f, 250, scrollable: vertical.first, maxScrolls: 20);
+        await t.drag(vertical.first, const Offset(0, 4000)); // start from the top, it may be above
+        await wait(t, 900);
+        if (f.evaluate().isEmpty) await t.scrollUntilVisible(f, 250, scrollable: vertical.first, maxScrolls: 20);
       }
       await t.ensureVisible(f.first);
       await wait(t, 300);
