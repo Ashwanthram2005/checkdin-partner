@@ -15,6 +15,7 @@ class NotificationsScreen extends StatelessWidget {
   Future<List<(DateTime, IconData, String, String, Widget)>> _load() async {
     final out = <(DateTime, IconData, String, String, Widget)>[];
     for (final b in await getBookings()) {
+      if (b.status == Status.awaitingPayment) continue; // not a booking until the guest has paid
       final at = b.createdAt;
       if (at != null) {
         final cancelled = b.status == Status.cancelled;

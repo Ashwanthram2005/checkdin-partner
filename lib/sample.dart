@@ -52,7 +52,7 @@ class SampleApi extends PartnerApi {
 
   final Map<String, Object?> _pricing = {
     'price_3h': 799, 'price_6h': 1199, 'price_9h': 1599, 'price_12h': 1899, 'price_fullday': 2499, //
-    'extra_hour': 200,
+    'extra_hour': 200, 'active_12h': false,
   };
 
   /// Which stay types are on. Day Use starts off, so turning one on can be tried too.
@@ -62,6 +62,9 @@ class SampleApi extends PartnerApi {
   final Map<String, Object?> _room = {'id': 'room1', 'name': 'Deluxe Room', 'pricePerNight': 2499, 'active': true};
 
   static String _day(int add) => _at(24 * add).split('T').first;
+
+  /// Days from today to this week's Monday.
+  static final int _mon = 1 - DateTime.now().weekday;
 
   static final Map<String, Object?> _revenue = {
     'summary': {'today': 849, 'month': 18640, 'rangeRevenue': 6420, 'rangeEarnings': 6420},
@@ -76,10 +79,10 @@ class SampleApi extends PartnerApi {
       'pending': 5640, 'held': 5640, 'waiting': 0, 'releasedThisMonth': 12200, //
       'weekly': {
         'late': 0,
-        'dates': {'SAMPLE-104': _day(5)},
+        'dates': {'SAMPLE-104': _day(_mon + 9)},
         'payouts': [
-          {'date': _day(5), 'from': _day(-9), 'to': _day(-3), 'amount': 3741, 'open': false},
-          {'date': _day(12), 'from': _day(-2), 'to': _day(4), 'amount': 1899, 'open': true},
+          if (_mon > -2) {'date': _day(_mon + 2), 'from': _day(_mon - 7), 'to': _day(_mon - 1), 'amount': 3741, 'open': false},
+          {'date': _day(_mon + 9), 'from': _day(_mon), 'to': _day(_mon + 6), 'amount': 1899, 'open': true},
         ],
       },
       'extensionTransfers': {'waiting': 0, 'held': 200, 'released': 600},
@@ -223,6 +226,7 @@ class SampleApi extends PartnerApi {
         throw const ApiError('Keep at least one stay type on. To stop all new bookings for a while, pause bookings instead.', 409, 'LAST_SERVICE');
       }
       _services['${data['service']}'] = data['enabled'] == true;
+      if (data['service'] == 'dayuse') _pricing['active_12h'] = data['enabled'];
     }
     if (path.contains('/room-types/')) _room.addAll(Map<String, Object?>.from(data));
     if (path.contains('/external-bookings/')) _bookings.removeWhere((b) => b['id'] == parts[4]);

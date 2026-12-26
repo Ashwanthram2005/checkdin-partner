@@ -116,8 +116,9 @@ Widget note(String text) => Padding(
 
 Widget infoRow(String label, String value) => Padding(
       padding: const EdgeInsets.symmetric(vertical: Sp.xs),
-      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Expanded(child: Text(label, style: TextStyle(fontSize: Fs.md, color: C.muted))),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+        Flexible(child: Text(label, style: TextStyle(fontSize: Fs.md, color: C.muted))),
+        const SizedBox(width: Sp.md),
         Flexible(child: Text(value, textAlign: TextAlign.end, style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w700))),
       ]),
     );

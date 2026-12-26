@@ -52,7 +52,7 @@ void main() {
     await t.timedDrag(find.byIcon(Icons.keyboard_double_arrow_right_rounded), const Offset(1900, 0), const Duration(milliseconds: 600));
     await wait(t);
     await shot(t, 'checkin_otp');
-    app.navigator.currentState?.pop();
+    await t.tapAt(const Offset(600, 40)); // outside the sheet closes it
     await wait(t);
     await tap(t, find.textContaining('Full day  '));
     await shot(t, 'bookings_full_day');

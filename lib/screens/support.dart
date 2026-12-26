@@ -5,7 +5,7 @@ import '../api.dart';
 import '../theme.dart';
 import '../widgets.dart';
 
-const supportPhone = '1800 313 2200';
+const supportPhone = '+91 63821 84823';
 const supportEmail = 'hello@checkdin.in';
 
 class SupportScreen extends StatelessWidget {
@@ -129,7 +129,7 @@ const faqs = [
   ('What does Checkdin charge my hotel?', '₹0 in the launch offer. When the offer ends, a fixed fee per booking applies: ₹49 Hourly, ₹79 Day Use, ₹99 Full Day, plus GST. We tell you at least 15 days before.'),
   ('When do I get paid?', 'Every Wednesday, for stays that ended Monday to Sunday of the week before. On a bank holiday, the next working day. You do not need to ask for it. Earnings shows what is coming.'),
   ('How do I change my bank account?', 'The owner can change it on the Checkdin partner website. It is checked before payouts go to the new account.'),
-  ('How do I add or remove staff?', 'Only the owner can do this. Contact Checkdin support with the person\'s name, phone and role.'),
+  ('How do I add or remove staff?', 'The owner does this on the partner website, under Settings.'),
   ('Can I cancel a booking?', 'Yes, open a confirmed booking and tap "Cancel this booking". The guest gets a full refund. Please do this only when the room really cannot be given.'),
 ];
 

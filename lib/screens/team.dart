@@ -16,9 +16,13 @@ class TeamScreen extends StatelessWidget {
           for (final m in staff)
             tile(Icons.person_outline_rounded, '${m['name'] ?? ''}',
                 sub: '${m['roleName'] ?? m['role_name'] ?? m['roleId'] ?? ''}',
-                trailing: m['active'] == false ? const Tag('Inactive') : null),
+                trailing: switch (m['status']) {
+                  'invited' => const Tag('Invited'),
+                  'expired' => const Tag('Invite expired'),
+                  _ => m['active'] == false ? const Tag('Inactive') : null,
+                }),
           gap(),
-          note('Only the owner can add or remove staff. To change your team, the owner contacts Checkdin support.'),
+          note('Only the owner can add or remove staff, on the partner website under Settings.'),
         ],
       );
 }
