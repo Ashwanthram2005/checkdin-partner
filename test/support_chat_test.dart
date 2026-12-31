@@ -54,7 +54,7 @@ class _Server extends PartnerApi {
     final refuse = refuseNext;
     refuseNext = null;
     if (refuse != null) throw refuse;
-    final answer = _saved[idempotencyKey] ??= _write(parts, body as Map);
+    final answer = _saved[idempotencyKey ?? ''] ??= _write(parts, body as Map);
     if (loseNextAnswer) {
       loseNextAnswer = false;
       throw const ApiError('Could not reach the server. Check your internet connection.');
