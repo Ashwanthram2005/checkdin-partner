@@ -72,5 +72,12 @@ void main() {
     await shot(t, 'chat_list_inside_menu');
     await tap(t, find.text('Sample Guest C'));
     await shot(t, 'chat');
+    await tap(t, find.text('Home')); // the open chat closes with its tab
+    await tap(t, find.text('More'));
+    await t.scrollUntilVisible(find.text('Support & FAQs'), 250, scrollable: find.byType(Scrollable).last);
+    await tap(t, find.text('Support & FAQs'));
+    await shot(t, 'support');
+    await tap(t, find.text('Payout Issue'));
+    await shot(t, 'support_chat');
   });
 }

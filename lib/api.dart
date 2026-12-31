@@ -173,6 +173,12 @@ class RetryKey {
   static final _random = Random.secure();
   String? _key, _body;
 
+  /// True when nobody knows if the message arrived: no answer came, or the server broke down.
+  static bool unsure(Object e) => e is ApiError && (e.status == 0 || e.status >= 500 || e.code == 'IN_PROGRESS');
+
+  /// The message did arrive after all, so the next one needs its own key.
+  void arrived() => _key = null;
+
   Future<Map<String, dynamic>> send(String path, Map<String, Object?> body) async {
     final text = jsonEncode(body);
     if (_key == null || _body != text) {
@@ -184,8 +190,7 @@ class RetryKey {
       _key = null;
       return answer;
     } on ApiError catch (e) {
-      final unknown = e.status == 0 || e.status >= 500 || e.code == 'IN_PROGRESS';
-      if (!unknown) _key = null;
+      if (!unsure(e)) _key = null;
       rethrow;
     }
   }

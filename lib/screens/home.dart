@@ -14,6 +14,7 @@ import 'extensions.dart';
 import 'more.dart';
 import 'booking_detail.dart';
 import 'notifications.dart';
+import 'support_chat.dart';
 
 /// Five tabs under the same floating bar style as the customer app.
 class HomeShell extends StatefulWidget {
@@ -38,6 +39,44 @@ class _HomeShellState extends State<HomeShell> {
     for (final t in _all)
       if (t.$1 != 'Earnings' || api.can('finance')) t,
   ];
+
+  late final Poller _support;
+
+  @override
+  void initState() {
+    super.initState();
+    supportUnread.value = 0; // not the count of the person who signed in before
+    _support = Poller(const Duration(seconds: 60), _checkSupport);
+    _checkSupport();
+  }
+
+  @override
+  void dispose() {
+    _support.dispose();
+    super.dispose();
+  }
+
+  Future<void> _checkSupport() async {
+    try {
+      await getSupportChats();
+    } catch (_) {} // only a badge: Support itself shows what went wrong
+  }
+
+  /// The tab's icon, with the unread support replies on More.
+  Widget _icon(int i) {
+    final icon = Icon(_tabs[i].$2, size: Ic.md, color: i == _tab ? C.lime : C.ink);
+    if (_tabs[i].$1 != 'More') return icon;
+    return ValueListenableBuilder<int>(
+      valueListenable: supportUnread,
+      builder: (_, n, __) => Badge(
+        isLabelVisible: n > 0,
+        label: Text(n > 99 ? '99+' : '$n'),
+        backgroundColor: C.red,
+        textColor: C.white,
+        child: icon,
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -70,7 +109,7 @@ class _HomeShellState extends State<HomeShell> {
                     padding: EdgeInsets.symmetric(horizontal: i == _tab ? Sp.lg : Sp.md),
                     decoration: BoxDecoration(color: i == _tab ? C.inkBg : Colors.transparent, borderRadius: BorderRadius.circular(R.pill)),
                     child: Row(mainAxisSize: MainAxisSize.min, children: [
-                      Icon(_tabs[i].$2, size: Ic.md, color: i == _tab ? C.lime : C.ink),
+                      _icon(i),
                       if (i == _tab) ...[
                         const SizedBox(width: Sp.sm),
                         Text(_tabs[i].$1, style: TextStyle(fontSize: Fs.base, fontWeight: FontWeight.w700, color: C.lime)),
@@ -115,7 +154,7 @@ extension on _HomeShellState {
                       child: Padding(
                         padding: const EdgeInsets.symmetric(horizontal: Sp.lg, vertical: Sp.md),
                         child: Row(children: [
-                          Icon(_tabs[i].$2, size: Ic.md, color: i == _tab ? C.lime : C.ink),
+                          _icon(i),
                           const SizedBox(width: Sp.md),
                           Text(_tabs[i].$1,
                               style: TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w700, color: i == _tab ? C.lime : C.ink)),

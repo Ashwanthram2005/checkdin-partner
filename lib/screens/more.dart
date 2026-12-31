@@ -13,6 +13,7 @@ import 'services_screen.dart';
 import 'reports.dart';
 import 'reviews.dart';
 import 'support.dart';
+import 'support_chat.dart';
 import 'team.dart';
 
 class MoreScreen extends StatelessWidget {
@@ -42,7 +43,13 @@ class MoreScreen extends StatelessWidget {
         if (api.can('reports')) go(Icons.bar_chart_rounded, 'Reports', const ReportsScreen()),
         go(Icons.group_rounded, 'Team', const TeamScreen()),
         if (api.isOwner) go(Icons.history_rounded, 'Activity log', const ActivityScreen()),
-        go(Icons.support_agent_rounded, 'Support & FAQs', const SupportScreen()),
+        ValueListenableBuilder<int>(
+          valueListenable: supportUnread,
+          builder: (_, n, __) => tile(Icons.support_agent_rounded, 'Support & FAQs',
+              sub: n == 0 ? null : 'New reply from Checkdin',
+              trailing: n == 0 ? null : CountBadge(n),
+              onTap: () => open(context, const SupportScreen())),
+        ),
         gap(Sp.lg),
         PillBtn('Sign out', kind: BtnKind.outline, expand: true, onTap: () async {
           await httpApi.signOut();

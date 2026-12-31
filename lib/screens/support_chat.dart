@@ -38,17 +38,22 @@ class SupportMessage {
           ? 'Checkdin'
           : author;
 
-  String timeLabel([DateTime? now]) {
-    final t = ts, n = now ?? DateTime.now();
-    if (t == null) return at;
-    final today = t.year == n.year && t.month == n.month && t.day == n.day;
-    return today ? timeText(t) : '${dateLabel(t)}, ${timeText(t)}';
-  }
+  String get timeLabel => ts == null ? at : timeText(ts);
+}
+
+/// "Today", "Yesterday" or "Wed, 30 Dec".
+String dayLabel(DateTime d, [DateTime? now]) {
+  final n = now ?? DateTime.now();
+  bool same(DateTime x) => d.year == x.year && d.month == x.month && d.day == x.day;
+  if (same(n)) return 'Today';
+  if (same(DateTime(n.year, n.month, n.day - 1))) return 'Yesterday';
+  return dateLabel(d);
 }
 
 class SupportChat {
   final String id, reference, category, status, priority, bookingReference;
   final int unread;
+  final DateTime? updatedAt;
   final List<SupportMessage> messages;
   const SupportChat({
     required this.id,
@@ -58,6 +63,7 @@ class SupportChat {
     this.priority = '',
     this.bookingReference = '',
     this.unread = 0,
+    this.updatedAt,
     this.messages = const [],
   });
   factory SupportChat.fromJson(Map<String, dynamic> r) => SupportChat(
@@ -68,10 +74,27 @@ class SupportChat {
         priority: '${r['priority'] ?? ''}',
         bookingReference: '${r['bookingReference'] ?? ''}',
         unread: int.tryParse('${r['unread'] ?? 0}') ?? 0,
+        updatedAt: DateTime.tryParse('${r['updatedAt'] ?? ''}')?.toLocal(),
         messages: [for (final m in asList(r['messages'] ?? const <Object>[])) SupportMessage.fromJson(m)],
       );
 
   bool get resolved => status == 'Resolved';
+
+  DateTime? get lastAt => (messages.isEmpty ? null : messages.last.ts) ?? updatedAt;
+
+  /// Short time for the list: "4:00 AM" today, else the day.
+  String get lastLabel {
+    final t = lastAt;
+    if (t == null) return '';
+    final day = dayLabel(t);
+    return day == 'Today' ? timeText(t) : day;
+  }
+
+  /// Unread first, then the newest.
+  static int order(SupportChat a, SupportChat b) {
+    if ((a.unread > 0) != (b.unread > 0)) return a.unread > 0 ? -1 : 1;
+    return (b.lastAt ?? DateTime(2000)).compareTo(a.lastAt ?? DateTime(2000));
+  }
 
   /// "You: hello" for the list.
   String get preview => messages.isEmpty ? '' : '${messages.last.name}: ${messages.last.body.replaceAll(RegExp(r'\s+'), ' ')}';
@@ -80,7 +103,19 @@ class SupportChat {
 const _path = '/api/partner/support';
 String _chatPath(String id) => '$_path/${Uri.encodeComponent(id)}';
 
-Future<List<SupportChat>> getSupportChats() async => [for (final r in await getList(_path)) SupportChat.fromJson(r)];
+/// Unread replies from Checkdin in all chats, for the badges outside Support.
+final supportUnread = ValueNotifier<int>(0);
+
+Future<List<SupportChat>> getSupportChats() async {
+  final chats = [for (final r in await getList(_path)) SupportChat.fromJson(r)]..sort(SupportChat.order);
+  supportUnread.value = chats.fold(0, (n, c) => n + c.unread);
+  return chats;
+}
+
+/// Text that was typed but not sent, until the app is closed. Per person, because a front-desk device is shared.
+final _drafts = <String, String>{};
+String _draftKey(String id) => '${api.session.hotelId}/${api.session.userId}/$id';
+void _keepDraft(String key, String text) => text.trim().isEmpty ? _drafts.remove(key) : _drafts[key] = text;
 
 /// Also marks Checkdin's replies as read on the server.
 Future<SupportChat> getSupportChat(String id) async => SupportChat.fromJson(await getMap(_chatPath(id)));
@@ -132,15 +167,24 @@ String _errorText(Object e) => e is ApiError ? e.message : 'Something went wrong
 
 // ── new chat ──
 
+/// Writes a new chat and then opens it. [booking] fills in the booking ID.
+Future<void> startSupportChat(BuildContext context, {String booking = ''}) async {
+  final id = await Navigator.push<String>(context, MaterialPageRoute(builder: (_) => NewSupportChatScreen(booking: booking)));
+  if (id != null && context.mounted) await open(context, SupportChatScreen(id));
+}
+
 /// Closes with the id of the new chat.
 class NewSupportChatScreen extends StatefulWidget {
-  const NewSupportChatScreen({super.key});
+  final String booking;
+  const NewSupportChatScreen({super.key, this.booking = ''});
   @override
   State<NewSupportChatScreen> createState() => _NewSupportChatScreenState();
 }
 
 class _NewSupportChatScreenState extends State<NewSupportChatScreen> {
-  final _booking = TextEditingController(), _message = TextEditingController();
+  late final _booking = TextEditingController(text: widget.booking);
+  late final _draft = _draftKey('new ${widget.booking}');
+  late final _message = TextEditingController(text: _drafts[_draft]);
   final _retry = RetryKey();
   String _category = ticketCategories.first;
   bool _urgent = false, _busy = false;
@@ -150,6 +194,7 @@ class _NewSupportChatScreenState extends State<NewSupportChatScreen> {
 
   @override
   void dispose() {
+    _keepDraft(_draft, _message.text);
     _booking.dispose();
     _message.dispose();
     super.dispose();
@@ -171,6 +216,7 @@ class _NewSupportChatScreenState extends State<NewSupportChatScreen> {
         'priority': _atDesk || _urgent ? 'Urgent' : 'Normal',
         if (booking.isNotEmpty) 'bookingReference': booking,
       });
+      _message.clear();
       if (mounted) Navigator.pop(context, '${answer['id']}');
     } catch (e) {
       if (mounted) {
@@ -233,13 +279,19 @@ class SupportChatScreen extends StatefulWidget {
 }
 
 class _SupportChatScreenState extends State<SupportChatScreen> {
-  final _input = TextEditingController();
+  late final _draft = _draftKey(widget.id);
+  late final _input = TextEditingController(text: _drafts[_draft]);
+  final _scroll = ScrollController();
   final _retry = RetryKey();
   late final Poller _poller;
   SupportChat? _chat;
   bool _loading = false, _sending = false;
   int _sent = 0;
   String? _error, _sendError;
+
+  /// A message whose answer never came, and how many times it was in the chat before.
+  String? _unsure;
+  int _before = 0;
 
   @override
   void initState() {
@@ -251,8 +303,22 @@ class _SupportChatScreenState extends State<SupportChatScreen> {
   @override
   void dispose() {
     _poller.dispose();
+    _keepDraft(_draft, _input.text);
+    _scroll.dispose();
     _input.dispose();
     super.dispose();
+  }
+
+  int _count(SupportChat? chat, String text) => (chat?.messages ?? const []).where((m) => m.mine && m.body.trim() == text).length;
+
+  /// The connection was lost, but the message did reach Checkdin: do not leave it to be sent again.
+  void _checkArrived(SupportChat chat) {
+    final text = _unsure;
+    if (text == null || _sending || _count(chat, text) <= _before) return;
+    _unsure = null;
+    _sendError = null;
+    _retry.arrived();
+    if (_input.text.trim() == text) _input.clear();
   }
 
   Future<void> _load() async {
@@ -266,6 +332,7 @@ class _SupportChatScreenState extends State<SupportChatScreen> {
         setState(() {
           _chat = chat;
           _error = null;
+          _checkArrived(chat);
         });
       }
     } catch (e) {
@@ -277,7 +344,8 @@ class _SupportChatScreenState extends State<SupportChatScreen> {
 
   Future<void> _send() async {
     final text = _input.text.trim();
-    if (text.isEmpty || _sending) return;
+    if (text.isEmpty || _sending || _chat == null) return;
+    if (_unsure != text) _before = _count(_chat, text);
     setState(() {
       _sending = true;
       _sendError = null;
@@ -286,6 +354,7 @@ class _SupportChatScreenState extends State<SupportChatScreen> {
       final chat = SupportChat.fromJson(await _retry.send('${_chatPath(widget.id)}/messages', {'body': text}));
       if (!mounted) return;
       _sent++;
+      _unsure = null;
       if (_input.text.trim() == text) _input.clear();
       // A repeated answer to a retry can be older than what is on the screen.
       final older = chat.messages.length < (_chat?.messages.length ?? 0);
@@ -294,14 +363,35 @@ class _SupportChatScreenState extends State<SupportChatScreen> {
         _error = null;
         if (!older) _chat = chat;
       });
+      if (_scroll.hasClients) _scroll.jumpTo(0); // the newest message is at the bottom
     } catch (e) {
       if (mounted) {
         setState(() {
           _sending = false;
           _sendError = _errorText(e);
+          _unsure = RetryKey.unsure(e) ? text : null;
         });
+        if (_unsure != null) await _load();
       }
     }
+  }
+
+  /// Oldest first, with the day above the first message of each day. Old messages carry their date in the text.
+  List<Widget> _bubbles(List<SupportMessage> messages) {
+    final out = <Widget>[];
+    var day = '';
+    for (final m in messages) {
+      final d = m.ts == null ? '' : dayLabel(m.ts!);
+      if (d.isNotEmpty && d != day) {
+        out.add(Padding(
+          padding: const EdgeInsets.symmetric(vertical: Sp.md),
+          child: Text(d, textAlign: TextAlign.center, style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w700, color: C.muted)),
+        ));
+      }
+      day = d;
+      out.add(ChatBubble(body: m.body, time: m.timeLabel, mine: m.mine, name: m.mine ? '' : m.name, read: m.mine ? m.read : null));
+    }
+    return out;
   }
 
   @override
@@ -334,14 +424,16 @@ class _SupportChatScreenState extends State<SupportChatScreen> {
           Expanded(
             child: chat == null && _error == null
                 ? const Center(child: CircularProgressIndicator())
-                : ListView(
-                    reverse: true,
-                    padding: const EdgeInsets.symmetric(horizontal: Sp.xl, vertical: Sp.md),
-                    children: [
-                      if (_error != null) note(_error!),
-                      for (final m in (chat?.messages ?? const <SupportMessage>[]).reversed)
-                        ChatBubble(body: m.body, time: m.timeLabel(), mine: m.mine, name: m.mine ? '' : m.name, read: m.mine ? m.read : null),
-                    ],
+                : SelectionArea(
+                    child: ListView(
+                      controller: _scroll,
+                      reverse: true,
+                      padding: const EdgeInsets.symmetric(horizontal: Sp.xl, vertical: Sp.md),
+                      children: [
+                        if (_error != null) note(_error!),
+                        ..._bubbles(chat?.messages ?? const []).reversed,
+                      ],
+                    ),
                   ),
           ),
           if (chat != null)
@@ -350,6 +442,7 @@ class _SupportChatScreenState extends State<SupportChatScreen> {
               sending: _sending,
               onSend: _send,
               error: _sendError,
+              enterSends: true,
               above: chat.resolved
                   ? Text('This chat is resolved. Write again to reopen it.', style: TextStyle(fontSize: Fs.sm, color: C.muted))
                   : null,

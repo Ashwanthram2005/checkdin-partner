@@ -100,6 +100,10 @@ void main() {
       await shot(t, 'booking_detail');
       await scrollDown(t);
       await shot(t, 'booking_detail_bottom');
+      if (await tap(t, find.text('Get help with this booking'), 'Booking > Get help')) {
+        await shot(t, 'booking_help');
+        await back(t);
+      }
       if (await tap(t, find.text('Cancel this booking'), 'Booking > Cancel this booking')) {
         await shot(t, 'cancel_reasons');
         await tap(t, find.text('Other'), 'Cancel > pick reason');

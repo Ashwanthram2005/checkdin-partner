@@ -1,4 +1,8 @@
+import 'dart:math';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'api.dart';
 import 'theme.dart';
@@ -325,7 +329,7 @@ class ChatBubble extends StatelessWidget {
         alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
         child: Container(
           margin: const EdgeInsets.only(bottom: Sp.sm),
-          constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * .75),
+          constraints: BoxConstraints(maxWidth: min(MediaQuery.of(context).size.width * .75, 560)),
           padding: const EdgeInsets.symmetric(horizontal: Sp.md, vertical: Sp.sm),
           decoration: BoxDecoration(
             color: mine ? C.inkBg : C.card,
@@ -363,7 +367,22 @@ class ChatInput extends StatelessWidget {
   final VoidCallback onSend;
   final Widget? above;
   final String? error;
-  const ChatInput({super.key, required this.controller, required this.sending, required this.onSend, this.above, this.error});
+
+  /// On a computer, Enter sends and Shift+Enter starts a new line.
+  final bool enterSends;
+  const ChatInput(
+      {super.key, required this.controller, required this.sending, required this.onSend, this.above, this.error, this.enterSends = false});
+
+  bool get _enter => enterSends && const [TargetPlatform.windows, TargetPlatform.linux, TargetPlatform.macOS].contains(defaultTargetPlatform);
+
+  KeyEventResult _key(FocusNode _, KeyEvent e) {
+    final enter = e.logicalKey == LogicalKeyboardKey.enter || e.logicalKey == LogicalKeyboardKey.numpadEnter;
+    // While a word is still being composed (Tamil and other keyboards), Enter belongs to the keyboard.
+    final composing = controller.value.composing.isValid && !controller.value.composing.isCollapsed;
+    if (!_enter || !enter || composing || HardwareKeyboard.instance.isShiftPressed) return KeyEventResult.ignored;
+    if (e is KeyDownEvent) onSend();
+    return KeyEventResult.handled;
+  }
 
   @override
   Widget build(BuildContext context) => Container(
@@ -382,19 +401,24 @@ class ChatInput extends StatelessWidget {
             ),
           Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
             Expanded(
-              child: TextField(
-                controller: controller,
-                minLines: 1,
-                maxLines: 4,
-                maxLength: maxMessage,
-                textCapitalization: TextCapitalization.sentences,
-                decoration: InputDecoration(
-                  hintText: 'Write a message',
-                  counterText: '',
-                  filled: true,
-                  fillColor: C.bg,
-                  contentPadding: const EdgeInsets.symmetric(horizontal: Sp.lg, vertical: Sp.md),
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(R.xl), borderSide: BorderSide.none),
+              child: Focus(
+                canRequestFocus: false,
+                skipTraversal: true,
+                onKeyEvent: _key,
+                child: TextField(
+                  controller: controller,
+                  minLines: 1,
+                  maxLines: 4,
+                  maxLength: maxMessage,
+                  textCapitalization: TextCapitalization.sentences,
+                  decoration: InputDecoration(
+                    hintText: _enter ? 'Write a message (Shift+Enter for a new line)' : 'Write a message',
+                    counterText: '',
+                    filled: true,
+                    fillColor: C.bg,
+                    contentPadding: const EdgeInsets.symmetric(horizontal: Sp.lg, vertical: Sp.md),
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(R.xl), borderSide: BorderSide.none),
+                  ),
                 ),
               ),
             ),

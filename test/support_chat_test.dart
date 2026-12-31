@@ -1,9 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:partner/api.dart';
+import 'package:partner/models.dart';
 import 'package:partner/sample.dart';
+import 'package:partner/screens/booking_detail.dart';
+import 'package:partner/screens/more.dart';
 import 'package:partner/screens/support.dart';
 import 'package:partner/screens/support_chat.dart';
 import 'package:partner/widgets.dart';
@@ -21,6 +25,9 @@ class _Server extends PartnerApi {
 
   /// The next POST is done, but its answer never arrives.
   bool loseNextAnswer = false;
+
+  /// Nothing can be read.
+  bool down = false;
   ApiError? refuseNext;
 
   @override
@@ -40,6 +47,7 @@ class _Server extends PartnerApi {
   @override
   Future<dynamic> request(String path, {String method = 'GET', Object? body, bool auth = true, String? idempotencyKey}) async {
     final parts = path.split('/');
+    if (method == 'GET' && down) throw const ApiError('Could not reach the server. Check your internet connection.');
     if (method == 'GET' && parts.length == 4) return {'data': [for (final c in chats) _view(c)]};
     if (method == 'GET') {
       reads++;
@@ -213,9 +221,9 @@ void main() {
   testWidgets('retrying after a lost connection uses the same key and sends once', (t) async {
     final s = _use(_Server()..add('1', 'Other', [_m('Agent', 'Hi', author: 'Priya')]));
     await _show(t, const SupportChatScreen('1'));
-    s.loseNextAnswer = true;
+    s.loseNextAnswer = s.down = true;
     await _write(t, 'Are you there?');
-    expect(find.textContaining('Could not reach the server'), findsOneWidget);
+    expect(find.textContaining('Could not reach the server'), findsWidgets);
     expect(_typed(t), 'Are you there?');
     await t.tap(find.byIcon(Icons.send_rounded));
     await t.pumpAndSettle();
@@ -229,6 +237,95 @@ void main() {
     await _write(t, 'First words');
     await _write(t, 'Other words'); // a changed message is a new message
     expect(s.keys.toSet().length, 3);
+  });
+
+  testWidgets('a message that arrived without an answer is not left to be sent again', (t) async {
+    final s = _use(_Server()..add('1', 'Other', [_m('Requester', 'Hello')]));
+    await _show(t, const SupportChatScreen('1'));
+    s.loseNextAnswer = true;
+    await _write(t, 'Hello'); // the same words as an earlier message
+    expect(_typed(t), isEmpty);
+    expect(find.textContaining('Could not reach the server'), findsNothing);
+    expect(find.text('Hello'), findsNWidgets(2));
+    await _write(t, 'Hello'); // written once more on purpose
+    expect(s.keys.toSet().length, 2);
+    expect(s._messages(s.chats.first).length, 3);
+  });
+
+  testWidgets('a message that never arrived stays in the box', (t) async {
+    final s = _use(_Server()..add('1', 'Other', [_m('Requester', 'Hello')]));
+    await _show(t, const SupportChatScreen('1'));
+    s.refuseNext = const ApiError('Could not reach the server. Check your internet connection.');
+    await _write(t, 'Hello');
+    expect(_typed(t), 'Hello');
+    expect(find.textContaining('Could not reach the server'), findsOneWidget);
+  });
+
+  testWidgets('unsent text is still there after going back', (t) async {
+    _use(_Server()..add('draft', 'Other', [_m('Requester', 'Hello')]));
+    await _show(t, const SupportChatScreen('draft'));
+    await t.enterText(find.byType(TextField), 'Half a mess');
+    await t.pumpWidget(const SizedBox());
+    await _show(t, const SupportChatScreen('draft'));
+    expect(_typed(t), 'Half a mess');
+    await _write(t, 'Half a message');
+    await t.pumpWidget(const SizedBox());
+    await _show(t, const SupportChatScreen('draft'));
+    expect(_typed(t), isEmpty);
+  });
+
+  testWidgets('on Windows Enter sends and Shift+Enter does not', (t) async {
+    final s = _use(_Server()..add('1', 'Other', [_m('Requester', 'Hello')]));
+    await _show(t, const SupportChatScreen('1'));
+    await t.enterText(find.byType(TextField), 'From the desk');
+    await t.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+    await t.sendKeyEvent(LogicalKeyboardKey.enter);
+    await t.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+    await t.pumpAndSettle();
+    expect(s.bodies, isEmpty);
+    await t.sendKeyEvent(LogicalKeyboardKey.enter);
+    await t.pumpAndSettle();
+    expect(s.bodies.single, {'body': 'From the desk'});
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
+  testWidgets('help from a booking fills in the booking ID', (t) async {
+    final s = _use(_Server());
+    final b = Booking.fromJson(const {'id': 'B1', 'reference': 'CHK777', 'guest_name': 'Asha', 'status': 'completed', 'duration': 3});
+    await _show(t, BookingDetailScreen(b));
+    await t.scrollUntilVisible(find.text('Get help with this booking'), 200, scrollable: find.byType(Scrollable).first);
+    await t.tap(find.text('Get help with this booking'));
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextField).last, 'Wrong amount');
+    await t.tap(find.text('Send'));
+    await t.pumpAndSettle();
+    expect(s.bodies.single['bookingReference'], 'CHK777');
+    expect(find.text('Wrong amount'), findsOneWidget);
+  });
+
+  test('chats with unread replies come first, then the newest', () async {
+    _use(_Server()
+      ..add('old', 'Other', [_m('Requester', 'a', ts: '2026-12-01T04:00:00Z')])
+      ..add('new', 'Other', [_m('Requester', 'b', ts: '2026-12-30T04:00:00Z')])
+      ..add('unread', 'Other', [_m('Agent', 'c', ts: '2026-11-01T04:00:00Z')]));
+    expect([for (final c in await getSupportChats()) c.id], ['unread', 'new', 'old']);
+    expect(supportUnread.value, 1);
+  });
+
+  test('days have names', () {
+    final now = DateTime(2027, 1, 1, 9);
+    expect(dayLabel(DateTime(2027, 1, 1), now), 'Today');
+    expect(dayLabel(DateTime(2026, 12, 31, 23), now), 'Yesterday');
+    expect(dayLabel(DateTime(2026, 12, 30), now), 'Wed, 30 Dec');
+  });
+
+  testWidgets('the menu shows how many replies are waiting', (t) async {
+    _use(SampleApi());
+    supportUnread.value = 0;
+    await getSupportChats();
+    await _show(t, const Scaffold(body: MoreScreen()));
+    await t.scrollUntilVisible(find.text('Support & FAQs'), 300, scrollable: find.byType(Scrollable).first);
+    expect(find.text('New reply from Checkdin'), findsOneWidget);
+    expect(t.widget<CountBadge>(find.byType(CountBadge)).n, 1);
   });
 
   testWidgets('unread replies are counted, and cleared once the chat was opened', (t) async {

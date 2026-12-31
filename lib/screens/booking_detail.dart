@@ -6,6 +6,7 @@ import '../format.dart';
 import '../models.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import 'support_chat.dart';
 import 'bookings.dart';
 import 'checkin_sheet.dart';
 import 'chat.dart';
@@ -191,6 +192,11 @@ class BookingDetailScreen extends StatelessWidget {
                 for (final (label, at) in b.timeline) _row(label, at == null ? '—' : '${dayText(at)} ${timeText(at)}'),
               ]),
             ),
+          ],
+          if (!b.external) ...[
+            gap(Sp.lg),
+            tile(Icons.support_agent_rounded, 'Get help with this booking',
+                sub: 'Chat with Checkdin', onTap: () => startSupportChat(context, booking: b.reference)),
           ],
           if (arriving && !canCheckIn) ...[gap(Sp.lg), note(checkInOpensText(b))],
           if (b.status == Status.upcoming && api.can('reject')) ...[

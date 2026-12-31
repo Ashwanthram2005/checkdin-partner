@@ -44,8 +44,8 @@ class _SupportScreenState extends State<SupportScreen> {
         load: getSupportChats,
         builder: (context, chats, _) => [
           PillBtn('New chat', kind: BtnKind.dark, expand: true, onTap: () async {
-            final id = await Navigator.push<String>(context, MaterialPageRoute(builder: (_) => const NewSupportChatScreen()));
-            if (id != null && mounted) await _openChat(id);
+            await startSupportChat(context);
+            await _loader.currentState?.reload();
           }),
           gap(),
           tile(Icons.help_outline_rounded, 'FAQs', sub: 'Answers to common questions', onTap: () => open(context, const FaqScreen())),
@@ -53,18 +53,27 @@ class _SupportScreenState extends State<SupportScreen> {
               sub: supportEmail, onTap: () => launchUrl(Uri(scheme: 'mailto', path: supportEmail))),
           const SectionLabel('Your chats'),
           if (chats.isEmpty) empty('No chats yet', Icons.support_agent_rounded),
-          for (final c in chats)
-            tile(Icons.support_agent_rounded, c.category,
-                sub: c.preview,
-                subLines: 1,
-                trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                  const SizedBox(width: Sp.sm),
-                  ChatStatusTag(c.status),
-                  if (c.unread > 0) ...[const SizedBox(width: Sp.xs), CountBadge(c.unread)],
-                ]),
-                onTap: () => _openChat(c.id)),
+          for (final c in chats.where((c) => !c.resolved)) _chatTile(c),
+          if (chats.any((c) => c.resolved)) const SectionLabel('Resolved'),
+          for (final c in chats.where((c) => c.resolved)) _chatTile(c),
         ],
       );
+
+  Widget _chatTile(SupportChat c) => tile(Icons.support_agent_rounded, c.category,
+      sub: c.preview,
+      subLines: 2,
+      trailing: Padding(
+        padding: const EdgeInsets.only(left: Sp.sm),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+          Text(c.lastLabel, style: TextStyle(fontSize: Fs.xs, color: C.muted)),
+          const SizedBox(height: Sp.xs),
+          Row(mainAxisSize: MainAxisSize.min, children: [
+            ChatStatusTag(c.status),
+            if (c.unread > 0) ...[const SizedBox(width: Sp.xs), CountBadge(c.unread)],
+          ]),
+        ]),
+      ),
+      onTap: () => _openChat(c.id));
 }
 
 /// Must match the server's list word for word, or the request is refused.
