@@ -89,7 +89,7 @@ const faqs = [
   ('How do extension requests work?', 'A checked-in guest can ask to stay longer. Approve or decline it under Extension requests within 5 minutes. No answer counts as a no. After you approve, the guest pays and the check-out moves.'),
   ('How do I stop new bookings for a while?', 'On Home, switch yourself Offline. Existing bookings stay as they are. Switch back Online when ready.'),
   ('How do I block rooms on a date?', 'Open Rooms, tap the date, and set how many rooms are blocked.'),
-  ('What does Checkdin charge my hotel?', '₹0 in the launch offer. When the offer ends, a fixed fee per booking applies: ₹49 Hourly, ₹79 Day Use, ₹99 Full Day, plus GST. We tell you at least 15 days before.'),
+  ('What does Checkdin charge my hotel?', 'A fixed fee per booking: ₹49 Hourly, ₹79 Day Use, ₹99 Full Day, plus GST. It starts only after we tell you at least 15 days before and the owner accepts it on the partner website. Earnings shows if it applies now.'),
   ('When do I get paid?', 'Every Wednesday, for stays that ended Monday to Sunday of the week before. On a bank holiday, the next working day. You do not need to ask for it. Earnings shows what is coming.'),
   ('How do I change my bank account?', 'The owner can change it on the Checkdin partner website. It is checked before payouts go to the new account.'),
   ('How do I add or remove staff?', 'The owner does this on the partner website, under Settings.'),

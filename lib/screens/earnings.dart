@@ -119,21 +119,22 @@ class EarningsScreen extends StatelessWidget {
   }
 }
 
-/// ₹0 in the launch offer, then a fixed fee per booking. The server says which one applies.
+/// The fixed fee per booking. The server says if it applies yet; the same words as the partner website.
 class _FeeCard extends StatelessWidget {
   final Map<String, dynamic> fee;
   const _FeeCard(this.fee);
 
   @override
   Widget build(BuildContext context) {
-    final active = fee['state'] == 'active';
     return WhiteCard(
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        note(active
-            ? 'Taken from your payout after the stay, once per booking. You never pay it yourself.'
-            : fee['startsOn'] != null
-                ? 'Launch offer: ₹0 for every booking made before ${_day(fee['startsOn'])}. After that the fee below applies.'
-                : 'Launch offer: ₹0 per booking. When the offer ends the fee below applies. We tell you at least 15 days before.'),
+        note(switch (fee['state']) {
+          'active' => 'Taken from your payout after the stay, once per booking. You never pay it yourself.',
+          'announced' => 'Starts on ${_day(fee['startsOn'])}. Bookings made before that day carry no fee.',
+          'waiting' => 'Not charged yet, because it has not been accepted.',
+          _ => 'Checkdin charges your hotel no booking fee yet. We tell you at least 15 days before it starts.',
+        }),
+        if (fee['canAccept'] == true) note('The owner can accept this fee on the partner website, under Payouts.'),
         for (final f in asList(fee['fees'])) infoRow('${f['label']}', '${inr(_n(f['fee']))} + ${fee['gstPercent']}% GST'),
         gap(Sp.xs),
         note('No fee on cancelled bookings, stays you add yourself or stay extensions.'),
