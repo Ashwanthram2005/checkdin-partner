@@ -4,35 +4,66 @@ import 'package:url_launcher/url_launcher.dart';
 import '../api.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import 'support_chat.dart';
 
-const supportPhone = '+91 63821 84823';
 const supportEmail = 'hello@checkdin.in';
 
-class SupportScreen extends StatelessWidget {
+class SupportScreen extends StatefulWidget {
   const SupportScreen({super.key});
+  @override
+  State<SupportScreen> createState() => _SupportScreenState();
+}
+
+class _SupportScreenState extends State<SupportScreen> {
+  final _loader = GlobalKey<LoaderState<List<SupportChat>>>();
+  late final Poller _poller;
 
   @override
-  Widget build(BuildContext context) => Loader<List<Map<String, dynamic>>>(
+  void initState() {
+    super.initState();
+    _poller = Poller(const Duration(seconds: 15), () {
+      // Not while a chat or the FAQs are open on top.
+      if (mounted && (ModalRoute.of(context)?.isCurrent ?? true)) _loader.currentState?.reload();
+    });
+  }
+
+  @override
+  void dispose() {
+    _poller.dispose();
+    super.dispose();
+  }
+
+  Future<void> _openChat(String id) async {
+    await open(context, SupportChatScreen(id));
+    await _loader.currentState?.reload(); // the replies are read now
+  }
+
+  @override
+  Widget build(BuildContext context) => Loader<List<SupportChat>>(
+        key: _loader,
         title: 'Support',
-        load: () => getList('/api/partner/support'),
-        builder: (context, tickets, reload) => [
-          PillBtn('Raise a support request', kind: BtnKind.dark, expand: true, onTap: () async {
-            final sent = await Navigator.push<bool>(context, MaterialPageRoute(builder: (_) => const NewTicketScreen()));
-            if (sent == true) reload();
+        load: getSupportChats,
+        builder: (context, chats, _) => [
+          PillBtn('New chat', kind: BtnKind.dark, expand: true, onTap: () async {
+            final id = await Navigator.push<String>(context, MaterialPageRoute(builder: (_) => const NewSupportChatScreen()));
+            if (id != null && mounted) await _openChat(id);
           }),
           gap(),
           tile(Icons.help_outline_rounded, 'FAQs', sub: 'Answers to common questions', onTap: () => open(context, const FaqScreen())),
-          tile(Icons.call_rounded, 'Call partner support',
-              sub: supportPhone, onTap: () => launchUrl(Uri(scheme: 'tel', path: supportPhone.replaceAll(' ', '')))),
           tile(Icons.mail_outline_rounded, 'Email us',
               sub: supportEmail, onTap: () => launchUrl(Uri(scheme: 'mailto', path: supportEmail))),
-          const SectionLabel('Your requests'),
-          if (tickets.isEmpty) empty('No requests yet', Icons.support_agent_rounded),
-          for (final t in tickets)
-            tile(Icons.confirmation_number_rounded, '${t['subject'] ?? 'Request'}',
-                sub: '#${t['reference'] ?? t['id']} · ${t['category'] ?? ''}',
-                trailing: Tag('${t['status'] ?? 'Open'}'),
-                onTap: () => _showTicket(context, t)),
+          const SectionLabel('Your chats'),
+          if (chats.isEmpty) empty('No chats yet', Icons.support_agent_rounded),
+          for (final c in chats)
+            tile(Icons.support_agent_rounded, c.category,
+                sub: c.preview,
+                subLines: 1,
+                trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                  const SizedBox(width: Sp.sm),
+                  ChatStatusTag(c.status),
+                  if (c.unread > 0) ...[const SizedBox(width: Sp.xs), CountBadge(c.unread)],
+                ]),
+                onTap: () => _openChat(c.id)),
         ],
       );
 }
@@ -49,74 +80,6 @@ const ticketCategories = [
   'Technical Issue',
   'Other',
 ];
-
-class NewTicketScreen extends StatefulWidget {
-  const NewTicketScreen({super.key});
-  @override
-  State<NewTicketScreen> createState() => _NewTicketScreenState();
-}
-
-class _NewTicketScreenState extends State<NewTicketScreen> {
-  final _subject = TextEditingController(), _details = TextEditingController();
-  String _category = ticketCategories.first;
-  bool _callback = false, _busy = false;
-  String? _error;
-
-  @override
-  void dispose() {
-    _subject.dispose();
-    _details.dispose();
-    super.dispose();
-  }
-
-  Future<void> _send() async {
-    final subject = _subject.text.trim(), details = _details.text.trim();
-    setState(() => _error = subject.length < 4
-        ? 'Add a short subject.'
-        : details.length < 10
-            ? 'Tell us a little more about the problem.'
-            : null);
-    if (_error != null || _busy) return;
-    setState(() => _busy = true);
-    final ok = await attempt(
-        context,
-        () => post('/api/partner/support',
-            {'category': _category, 'subject': subject, 'description': _callback ? '$details\n\nPlease call me back.' : details}),
-        done: 'Request sent. We will get back to you soon.');
-    if (!mounted) return;
-    setState(() => _busy = false);
-    if (ok) Navigator.pop(context, true);
-  }
-
-  @override
-  Widget build(BuildContext context) => Scaffold(
-        body: SafeArea(
-          child: ListView(padding: const EdgeInsets.all(Sp.xl), children: [
-            const TitleBar(title: 'New request'),
-            gap(Sp.lg),
-            DropdownButtonFormField<String>(
-              initialValue: _category,
-              decoration: boxed('Category'),
-              items: [for (final c in ticketCategories) DropdownMenuItem(value: c, child: Text(c))],
-              onChanged: (v) => setState(() => _category = v ?? _category),
-            ),
-            gap(),
-            TextField(controller: _subject, maxLength: 100, decoration: boxed('Subject')),
-            gap(Sp.sm),
-            TextField(controller: _details, minLines: 4, maxLines: 8, maxLength: 2000, decoration: boxed('What happened?')),
-            CheckboxListTile(
-              contentPadding: EdgeInsets.zero,
-              value: _callback,
-              onChanged: (v) => setState(() => _callback = v ?? false),
-              title: const Text('Call me back'),
-              controlAffinity: ListTileControlAffinity.leading,
-            ),
-            if (_error != null) Padding(padding: const EdgeInsets.only(bottom: Sp.md), child: Text(_error!, style: TextStyle(color: C.red))),
-            PillBtn('Send request', kind: BtnKind.dark, expand: true, loading: _busy, onTap: _send),
-          ]),
-        ),
-      );
-}
 
 const faqs = [
   ('How does a new hotel join Checkdin?', 'Apply at onboard.checkdin.in. After approval, the owner gets an email to set a password, then signs in here.'),
@@ -161,47 +124,4 @@ class FaqScreen extends StatelessWidget {
           ]),
         ),
       );
-}
-
-
-void _showTicket(BuildContext context, Map<String, dynamic> t) {
-  String v(List<String> keys) {
-    for (final k in keys) {
-      if (t[k] != null && '${t[k]}'.isNotEmpty) return '${t[k]}';
-    }
-    return '';
-  }
-
-  final updated = DateTime.tryParse(v(['updated_at', 'updatedAt', 'created_at', 'createdAt']))?.toLocal();
-  final messages = t['messages'] is List ? asList(t['messages']) : const <Map<String, dynamic>>[];
-  showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    backgroundColor: Colors.transparent,
-    builder: (_) => BottomBar(
-      child: SingleChildScrollView(
-        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(v(['subject']).isEmpty ? 'Support request' : v(['subject']), style: const TextStyle(fontSize: Fs.xl, fontWeight: FontWeight.w800)),
-        gap(Sp.sm),
-        infoRow('Reference', '#${v(['reference', 'id'])}'),
-        infoRow('Category', v(['category']).isEmpty ? '—' : v(['category'])),
-        infoRow('Status', v(['status']).isEmpty ? 'Open' : v(['status'])),
-        if (updated != null) infoRow('Last update', dateLabel(updated)),
-        for (final m in messages) ...[
-          gap(),
-          WhiteCard(
-            color: m['role'] == 'Agent' ? C.limeSoft : C.bg,
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('${m['role'] == 'Agent' ? 'Checkdin' : 'You'} · ${m['at'] ?? ''}', style: TextStyle(fontSize: Fs.sm, color: C.muted)),
-              const SizedBox(height: Sp.xs),
-              Text('${m['body'] ?? ''}', style: const TextStyle(fontSize: Fs.md, height: 1.4)),
-            ]),
-          ),
-        ],
-        gap(),
-        note('Need it faster? Call $supportPhone.'),
-        ]),
-      ),
-    ),
-  );
 }

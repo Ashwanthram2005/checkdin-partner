@@ -200,12 +200,21 @@ void main() {
         }
       }
       if (item == 'Support & FAQs') {
-        if (await tap(t, find.text('Bank account change'), 'Support > open a request')) {
-          await shot(t, 'support_replies');
+        if (await tap(t, find.text('Payout Issue'), 'Support > open a chat')) {
+          await shot(t, 'support_chat');
+          await t.enterText(find.byType(TextField).last, 'Thank you, that worked.');
+          await tap(t, find.byIcon(Icons.send_rounded), 'Support chat > Send');
+          await shot(t, 'support_chat_sent');
+          await wait(t, 8500);
+          await shot(t, 'support_chat_read');
           await back(t);
         }
-        if (await tap(t, find.text('Raise a support request'), 'Support > Raise request')) {
-          await shot(t, 'new_request');
+        if (await tap(t, find.text('Technical Issue'), 'Support > open a resolved chat')) {
+          await shot(t, 'support_chat_resolved');
+          await back(t);
+        }
+        if (await tap(t, find.text('New chat'), 'Support > New chat')) {
+          await shot(t, 'support_new_chat');
           await back(t);
         }
         if (await tap(t, find.text('FAQs'), 'Support > FAQs')) {

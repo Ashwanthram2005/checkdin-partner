@@ -69,8 +69,6 @@ Future<({List<ChatMessage> messages, bool open, String reason})> getThread(Strin
   );
 }
 
-const maxMessage = 1000;
-
 Future<void> sendMessage(String bookingId, String body) => post(_threadPath(bookingId), {'body': body});
 
 /// The three ready messages from the partner portal.
@@ -185,7 +183,7 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
                   Icons.chat_rounded,
                   c.guest.isNotEmpty ? c.guest : (_booking(c.bookingId)?.guest ?? 'Booking ${c.bookingId}'),
                   sub: '${c.lastFromGuest ? '' : 'You: '}${c.last}',
-                  trailing: c.unread > 0 ? _Badge(c.unread) : null,
+                  trailing: c.unread > 0 ? CountBadge(c.unread) : null,
                   onTap: () {
                     final b = _booking(c.bookingId);
                     _open(c.bookingId, c.guest.isNotEmpty ? c.guest : (b?.guest ?? 'Guest'), b);
@@ -203,17 +201,6 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
       ),
     );
   }
-}
-
-class _Badge extends StatelessWidget {
-  final int n;
-  const _Badge(this.n);
-  @override
-  Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: Sp.sm, vertical: Sp.xxs),
-        decoration: BoxDecoration(color: C.inkBg, borderRadius: BorderRadius.circular(R.pill)),
-        child: Text(n > 99 ? '99+' : '$n', style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w800, color: C.lime)),
-      );
 }
 
 // ── one chat ──
@@ -306,7 +293,7 @@ class _ChatScreenState extends State<ChatScreen> {
                         padding: const EdgeInsets.symmetric(horizontal: Sp.xl, vertical: Sp.md),
                         children: [
                           if (_error != null) note(_error!),
-                          for (final m in msgs.reversed) _Bubble(m),
+                          for (final m in msgs.reversed) ChatBubble(body: m.body, time: timeText(m.at), mine: !m.fromGuest),
                           if (msgs.isEmpty) empty('No messages yet. Say hello to ${widget.guest.split(' ').first}.', Icons.chat_rounded),
                         ],
                       ),
@@ -323,84 +310,25 @@ class _ChatScreenState extends State<ChatScreen> {
     );
   }
 
-  Widget _composer() => Container(
-        padding: EdgeInsets.fromLTRB(Sp.lg, Sp.md, Sp.lg, Sp.md + MediaQuery.of(context).padding.bottom),
-        decoration: BoxDecoration(
-          color: C.card,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(R.xl)),
-          boxShadow: kSheetShadow,
-        ),
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(children: [
-              for (final q in quickReplies(widget.guest, widget.checkOut).entries)
-                Padding(
-                  padding: const EdgeInsets.only(right: Sp.sm),
-                  child: ActionChip(
-                    label: Text(q.key),
-                    onPressed: () => setState(() {
-                      _input.text = q.value;
-                      _input.selection = TextSelection.collapsed(offset: q.value.length);
-                    }),
-                  ),
-                ),
-            ]),
-          ),
-          gap(Sp.sm),
-          Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-            Expanded(
-              child: TextField(
-                controller: _input,
-                minLines: 1,
-                maxLines: 4,
-                maxLength: maxMessage,
-                textCapitalization: TextCapitalization.sentences,
-                decoration: InputDecoration(
-                  hintText: 'Write a message',
-                  counterText: '',
-                  filled: true,
-                  fillColor: C.bg,
-                  contentPadding: const EdgeInsets.symmetric(horizontal: Sp.lg, vertical: Sp.md),
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(R.xl), borderSide: BorderSide.none),
+  Widget _composer() => ChatInput(
+        controller: _input,
+        sending: _sending,
+        onSend: _send,
+        above: SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(children: [
+            for (final q in quickReplies(widget.guest, widget.checkOut).entries)
+              Padding(
+                padding: const EdgeInsets.only(right: Sp.sm),
+                child: ActionChip(
+                  label: Text(q.key),
+                  onPressed: () => setState(() {
+                    _input.text = q.value;
+                    _input.selection = TextSelection.collapsed(offset: q.value.length);
+                  }),
                 ),
               ),
-            ),
-            const SizedBox(width: Sp.sm),
-            _sending
-                ? const Padding(padding: EdgeInsets.all(Sp.md), child: SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2)))
-                : CircleBtn(icon: Icons.send_rounded, tooltip: 'Send', onTap: _send),
           ]),
-        ]),
-      );
-}
-
-class _Bubble extends StatelessWidget {
-  final ChatMessage m;
-  const _Bubble(this.m);
-  @override
-  Widget build(BuildContext context) {
-    final mine = !m.fromGuest;
-    return Align(
-      alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
-      child: Container(
-        margin: const EdgeInsets.only(bottom: Sp.sm),
-        constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * .75),
-        padding: const EdgeInsets.symmetric(horizontal: Sp.md, vertical: Sp.sm),
-        decoration: BoxDecoration(
-          color: mine ? C.inkBg : C.card,
-          borderRadius: BorderRadius.only(
-            topLeft: const Radius.circular(R.lg),
-            topRight: const Radius.circular(R.lg),
-            bottomLeft: Radius.circular(mine ? R.lg : R.xs),
-            bottomRight: Radius.circular(mine ? R.xs : R.lg),
-          ),
         ),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-          Text(m.body, style: TextStyle(fontSize: Fs.md, color: mine ? P.grey94 : C.ink)),
-          Text(timeText(m.at), style: TextStyle(fontSize: Fs.xs, color: mine ? P.whiteA60 : C.muted)),
-        ]),
-      ),
-    );
-  }
+      );
 }

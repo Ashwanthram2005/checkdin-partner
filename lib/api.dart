@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -60,7 +61,7 @@ const _permissions = <String, List<String>>{
 /// One door to the server, so sample mode only has to replace [request].
 abstract class PartnerApi {
   Session get session;
-  Future<dynamic> request(String path, {String method, Object? body, bool auth});
+  Future<dynamic> request(String path, {String method, Object? body, bool auth, String? idempotencyKey});
 
   bool can(String permission) {
     final p = _permissions[session.roleId] ?? const <String>[]; // like the server: an unknown role may do nothing
@@ -103,10 +104,11 @@ class HttpApi extends PartnerApi {
   }
 
   @override
-  Future<dynamic> request(String path, {String method = 'GET', Object? body, bool auth = true}) async {
+  Future<dynamic> request(String path, {String method = 'GET', Object? body, bool auth = true, String? idempotencyKey}) async {
     final req = http.Request(method, Uri.parse('$_baseUrl$path'));
     req.headers['Content-Type'] = 'application/json';
     if (auth && _session != null) req.headers['Authorization'] = 'Bearer ${_session!.token}';
+    if (idempotencyKey != null) req.headers['Idempotency-Key'] = idempotencyKey;
     if (body != null) req.body = jsonEncode(body);
     http.Response res;
     try {
@@ -161,9 +163,34 @@ Map<String, dynamic> asMap(dynamic data) => data is Map ? Map<String, dynamic>.f
 
 Future<List<Map<String, dynamic>>> getList(String path) async => asList(await api.request(path));
 Future<Map<String, dynamic>> getMap(String path) async => asMap(await api.request(path));
-Future<Map<String, dynamic>> post(String path, [Object? body]) async =>
-    asMap(await api.request(path, method: 'POST', body: body ?? const <String, Object>{}));
+Future<Map<String, dynamic>> post(String path, [Object? body, String? idempotencyKey]) async =>
+    asMap(await api.request(path, method: 'POST', body: body ?? const <String, Object>{}, idempotencyKey: idempotencyKey));
 Future<void> put(String path, Object body) => api.request(path, method: 'PUT', body: body);
+
+/// Keeps one Idempotency-Key per message, so a retry after a lost connection is never sent twice.
+/// The server repeats its saved answer for a used key, so a changed or refused message needs a new one.
+class RetryKey {
+  static final _random = Random.secure();
+  String? _key, _body;
+
+  Future<Map<String, dynamic>> send(String path, Map<String, Object?> body) async {
+    final text = jsonEncode(body);
+    if (_key == null || _body != text) {
+      _key = [for (var i = 0; i < 16; i++) _random.nextInt(256).toRadixString(16).padLeft(2, '0')].join();
+      _body = text;
+    }
+    try {
+      final answer = await post(path, body, _key);
+      _key = null;
+      return answer;
+    } on ApiError catch (e) {
+      final unknown = e.status == 0 || e.status >= 500 || e.code == 'IN_PROGRESS';
+      if (!unknown) _key = null;
+      rethrow;
+    }
+  }
+}
+
 Future<void> delete(String path) => api.request(path, method: 'DELETE');
 
 // ── sign in ──

@@ -11,7 +11,7 @@ class _As extends PartnerApi {
   @override
   Session get session => Session(token: '', name: '', hotelId: 'H', roleId: role, userId: 'u');
   @override
-  Future<dynamic> request(String path, {String method = 'GET', Object? body, bool auth = true}) async => null;
+  Future<dynamic> request(String path, {String method = 'GET', Object? body, bool auth = true, String? idempotencyKey}) async => null;
 }
 
 void main() {

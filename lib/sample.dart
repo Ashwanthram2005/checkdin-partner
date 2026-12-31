@@ -127,6 +127,65 @@ class SampleApi extends PartnerApi {
 
   final Map<String, Map<String, Object?>> _rooms = {};
 
+  static Map<String, Object?> _said(String author, String role, String body, {int hours = 0, bool read = true}) => {
+        'id': 's${_ids++}', 'author': author, 'role': role, 'body': body, 'at': '', 'ts': _at(hours), 'read': read, //
+      };
+  static int _ids = 1;
+
+  final List<Map<String, Object?>> _support = [
+    {
+      'id': 'c1', 'reference': 'SUP-SAMPLE1', 'category': 'Payout Issue', 'status': 'In Progress', 'priority': 'Normal', //
+      'messages': <Map<String, Object?>>[
+        _said('Sample user', 'Requester', 'Please tell me how to change the bank account.', hours: -27),
+        _said('Sample agent', 'Agent', 'The owner can change it on the partner website, under Payouts.', hours: -1, read: false),
+      ],
+    },
+    {
+      'id': 'c2', 'reference': 'SUP-SAMPLE2', 'category': 'Technical Issue', 'status': 'Resolved', 'priority': 'Normal', //
+      'messages': <Map<String, Object?>>[
+        // An old message: only the time as text.
+        {'id': 'old', 'author': 'Sample user', 'role': 'Requester', 'body': 'The photos do not load.', 'at': '2 Dec 2026, 14:05', 'ts': null, 'read': true},
+        _said('Sample agent', 'Agent', 'This is fixed now. Please try again.', hours: -200),
+      ],
+    },
+  ];
+  final Map<String, Object> _answers = {}; // by Idempotency-Key, like the server
+
+  Map<String, Object?> _supportView(Map<String, Object?> c) => {
+        ...c,
+        'unread': (c['messages'] as List).where((m) => m['role'] == 'Agent' && m['read'] != true).length,
+        'messages': [for (final m in c['messages'] as List) {...m as Map<String, Object?>}],
+      };
+
+  Object _supportChat(List<String> parts, String method, Map<dynamic, dynamic> data, String? key) {
+    if (parts.length <= 4 && method == 'GET') return {'data': [for (final c in _support) _supportView(c)]};
+    if (key != null && _answers[key] != null) return _answers[key]!;
+    final Object answer;
+    if (parts.length <= 4) {
+      final n = _support.length + 1;
+      _support.insert(0, {
+        'id': 'c$n', 'reference': 'SUP-SAMPLE$n', 'category': data['category'], 'status': 'Open', 'priority': data['priority'], //
+        'bookingReference': data['bookingReference'],
+        'messages': <Map<String, Object?>>[_said(session.name, 'Requester', '${data['description']}', read: false)],
+      });
+      answer = {'id': 'c$n', 'reference': 'SUP-SAMPLE$n'};
+    } else {
+      final chat = _support.firstWhere((c) => c['id'] == parts[4], orElse: () => throw const ApiError('Chat not found', 404));
+      final messages = chat['messages'] as List<Map<String, Object?>>;
+      if (method == 'GET') {
+        for (final m in messages) {
+          m['read'] = true;
+        }
+        return _supportView(chat);
+      }
+      messages.add(_said(session.name, 'Requester', '${data['body']}', read: false));
+      if (chat['status'] == 'Resolved') chat['status'] = 'Open';
+      answer = _supportView(chat);
+    }
+    if (key != null) _answers[key] = answer;
+    return answer;
+  }
+
   Object _chat(String path, String method, Map<dynamic, dynamic> data) {
     final parts = path.split('/');
     if (parts.length <= 4) {
@@ -154,12 +213,13 @@ class SampleApi extends PartnerApi {
   }
 
   @override
-  Future<dynamic> request(String path, {String method = 'GET', Object? body, bool auth = true}) async {
+  Future<dynamic> request(String path, {String method = 'GET', Object? body, bool auth = true, String? idempotencyKey}) async {
     final data = body is Map ? body : const {};
     final service = Uri.parse(path).queryParameters['service'];
     path = path.split('?').first;
     final parts = path.split('/');
     if (path.startsWith('/api/partner/messages')) return _chat(path, method, data);
+    if (path.startsWith('/api/partner/support')) return _supportChat(parts, method, data, idempotencyKey);
     if (method == 'GET') {
       if (path.endsWith('/bookings') || path.endsWith('/extensions')) return _bookings;
       if (path.endsWith('/availability')) {
@@ -193,17 +253,6 @@ class SampleApi extends PartnerApi {
       if (path.endsWith('/audit-log')) {
         return [
           {'action': 'Guest checked in', 'actor': 'Sample user', 'time': _at(-2)}
-        ];
-      }
-      if (path.endsWith('/support')) {
-        return [
-          {
-            'reference': 'SUP-SAMPLE', 'subject': 'Bank account change', 'category': 'Payout Issue', 'status': 'In Progress', 'updatedAt': _at(-3), //
-            'messages': [
-              {'role': 'Requester', 'body': 'Please tell me how to change the bank account.', 'at': 'Yesterday, 10:00'},
-              {'role': 'Agent', 'body': 'You can change it on the partner website under Payouts.', 'at': 'Yesterday, 11:30'},
-            ],
-          }
         ];
       }
       if (path.endsWith('/settings')) return _settings;

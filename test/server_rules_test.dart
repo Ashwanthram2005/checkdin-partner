@@ -21,7 +21,7 @@ class _Server extends PartnerApi {
   Session get session => const Session(token: '', name: '', hotelId: 'H', roleId: 'prole1', userId: 'u');
 
   @override
-  Future<dynamic> request(String path, {String method = 'GET', Object? body, bool auth = true}) async {
+  Future<dynamic> request(String path, {String method = 'GET', Object? body, bool auth = true, String? idempotencyKey}) async {
     calls.add('$method $path');
     lastBody = body is Map ? body : const {};
     final uri = Uri.parse(path);

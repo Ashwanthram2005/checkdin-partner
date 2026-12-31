@@ -124,7 +124,8 @@ Widget infoRow(String label, String value) => Padding(
     );
 
 /// A tappable row card, used for menus and lists.
-Widget tile(IconData icon, String title, {String? sub, VoidCallback? onTap, Widget? trailing}) => Padding(
+/// [subLines] cuts a long [sub] to that many lines.
+Widget tile(IconData icon, String title, {String? sub, int? subLines, VoidCallback? onTap, Widget? trailing}) => Padding(
       padding: const EdgeInsets.only(bottom: Sp.sm),
       child: WhiteCard(
         padding: const EdgeInsets.all(Sp.md),
@@ -135,7 +136,11 @@ Widget tile(IconData icon, String title, {String? sub, VoidCallback? onTap, Widg
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(title, style: const TextStyle(fontSize: Fs.md, fontWeight: FontWeight.w700)),
-              if (sub != null && sub.isNotEmpty) Text(sub, style: TextStyle(fontSize: Fs.sm, color: C.muted)),
+              if (sub != null && sub.isNotEmpty)
+                Text(sub,
+                    maxLines: subLines,
+                    overflow: subLines == null ? null : TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: Fs.sm, color: C.muted)),
             ]),
           ),
           trailing ?? (onTap == null ? const SizedBox.shrink() : const Icon(Icons.chevron_right_rounded)),
@@ -289,4 +294,115 @@ class _SlideBtnState extends State<SlideBtn> {
       );
     });
   }
+}
+
+/// How many messages are unread.
+class CountBadge extends StatelessWidget {
+  final int n;
+  const CountBadge(this.n, {super.key});
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: Sp.sm, vertical: Sp.xxs),
+        decoration: BoxDecoration(color: C.inkBg, borderRadius: BorderRadius.circular(R.pill)),
+        child: Text(n > 99 ? '99+' : '$n', style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w800, color: C.lime)),
+      );
+}
+
+/// One chat message. Guest chat and support chat look the same.
+class ChatBubble extends StatelessWidget {
+  final String body, time;
+  final bool mine;
+
+  /// Who wrote it, shown above the text.
+  final String name;
+
+  /// Null hides the ticks, false is Sent, true is Read.
+  final bool? read;
+  const ChatBubble({super.key, required this.body, required this.time, required this.mine, this.name = '', this.read});
+
+  @override
+  Widget build(BuildContext context) => Align(
+        alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
+        child: Container(
+          margin: const EdgeInsets.only(bottom: Sp.sm),
+          constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * .75),
+          padding: const EdgeInsets.symmetric(horizontal: Sp.md, vertical: Sp.sm),
+          decoration: BoxDecoration(
+            color: mine ? C.inkBg : C.card,
+            borderRadius: BorderRadius.only(
+              topLeft: const Radius.circular(R.lg),
+              topRight: const Radius.circular(R.lg),
+              bottomLeft: Radius.circular(mine ? R.lg : R.xs),
+              bottomRight: Radius.circular(mine ? R.xs : R.lg),
+            ),
+          ),
+          child: Column(crossAxisAlignment: mine || name.isEmpty ? CrossAxisAlignment.end : CrossAxisAlignment.start, children: [
+            if (name.isNotEmpty)
+              Text(name, style: TextStyle(fontSize: Fs.xs, fontWeight: FontWeight.w800, color: mine ? P.whiteA60 : C.muted)),
+            Text(body, style: TextStyle(fontSize: Fs.md, color: mine ? P.grey94 : C.ink)),
+            Row(mainAxisSize: MainAxisSize.min, children: [
+              Text(time, style: TextStyle(fontSize: Fs.xs, color: mine ? P.whiteA60 : C.muted)),
+              if (read != null) ...[
+                const SizedBox(width: Sp.xs),
+                Icon(read! ? Icons.done_all_rounded : Icons.done_rounded,
+                    size: 14, color: read! ? C.lime : P.whiteA60, semanticLabel: read! ? 'Read' : 'Sent'),
+              ],
+            ]),
+          ]),
+        ),
+      );
+}
+
+/// The longest message the server takes, in guest chat and in support chat.
+const maxMessage = 1000;
+
+/// The typing box at the bottom of a chat. [above] sits over it, [error] stays until the next try.
+class ChatInput extends StatelessWidget {
+  final TextEditingController controller;
+  final bool sending;
+  final VoidCallback onSend;
+  final Widget? above;
+  final String? error;
+  const ChatInput({super.key, required this.controller, required this.sending, required this.onSend, this.above, this.error});
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: EdgeInsets.fromLTRB(Sp.lg, Sp.md, Sp.lg, Sp.md + MediaQuery.of(context).padding.bottom),
+        decoration: BoxDecoration(
+          color: C.card,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(R.xl)),
+          boxShadow: kSheetShadow,
+        ),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          if (above != null) ...[above!, gap(Sp.sm)],
+          if (error != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: Sp.sm),
+              child: Text(error!, style: TextStyle(fontSize: Fs.base, color: C.red, fontWeight: FontWeight.w600)),
+            ),
+          Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+            Expanded(
+              child: TextField(
+                controller: controller,
+                minLines: 1,
+                maxLines: 4,
+                maxLength: maxMessage,
+                textCapitalization: TextCapitalization.sentences,
+                decoration: InputDecoration(
+                  hintText: 'Write a message',
+                  counterText: '',
+                  filled: true,
+                  fillColor: C.bg,
+                  contentPadding: const EdgeInsets.symmetric(horizontal: Sp.lg, vertical: Sp.md),
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(R.xl), borderSide: BorderSide.none),
+                ),
+              ),
+            ),
+            const SizedBox(width: Sp.sm),
+            sending
+                ? const Padding(padding: EdgeInsets.all(Sp.md), child: SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2)))
+                : CircleBtn(icon: Icons.send_rounded, tooltip: 'Send', onTap: onSend),
+          ]),
+        ]),
+      );
 }
