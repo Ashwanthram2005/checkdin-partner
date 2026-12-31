@@ -337,8 +337,10 @@ void main() {
     expect(find.text('Priya: Two'), findsOneWidget);
     expect(find.text('You: It works now'), findsOneWidget);
     expect(find.text('Resolved'), findsOneWidget);
+    expect(supportUnread.value, 2);
     await t.tap(find.text('Payout Issue'));
     await t.pumpAndSettle();
+    expect(supportUnread.value, 0); // the badge goes while the chat is still open
     await t.tap(find.byIcon(Icons.arrow_back_rounded));
     await t.pumpAndSettle();
     expect(find.text('Priya: Two'), findsOneWidget);

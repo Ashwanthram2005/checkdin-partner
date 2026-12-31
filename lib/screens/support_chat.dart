@@ -329,6 +329,7 @@ class _SupportChatScreenState extends State<SupportChatScreen> {
       final chat = await getSupportChat(widget.id);
       // An answer asked for before the last message was sent does not have that message yet.
       if (mounted && sent == _sent) {
+        if (_chat == null) getSupportChats().ignore(); // opening it read the replies: clear the badge
         setState(() {
           _chat = chat;
           _error = null;
